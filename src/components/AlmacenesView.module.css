@@ -1,0 +1,378 @@
+/* AlmacenesView.module.css */
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+  font-family: inherit;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.headerLeft h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: #fff;
+}
+
+.headerLeft p {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+
+.headerActions {
+  display: flex;
+  gap: 8px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid rgba(59, 130, 246, 0.5);
+  border-radius: 8px;
+  background: rgba(59, 130, 246, 0.1);
+  color: #fff;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn:hover {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: #3b82f6;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btnCancel {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  margin-left: 8px;
+}
+
+.btnCancel:hover {
+  background: rgba(239, 68, 68, 0.25);
+}
+
+.uploadSection {
+  background: rgba(30, 41, 59, 0.4);
+  border: 2px dashed rgba(59, 130, 246, 0.3);
+  border-radius: 12px;
+  padding: 32px 24px;
+  text-align: center;
+  margin-bottom: 24px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.uploadSection:hover {
+  border-color: #3b82f6;
+  background: rgba(30, 41, 59, 0.6);
+}
+
+.dropZone {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.dropZone p {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.95rem;
+}
+
+.hint {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.archivoInfo {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #cbd5e1;
+  font-size: 0.9rem;
+}
+
+.previewSection {
+  margin-bottom: 32px;
+}
+
+.previewHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.previewHeader h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #fff;
+}
+
+.btnImport {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #34d399;
+}
+
+.btnImport:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.25);
+  border-color: #10b981;
+}
+
+.tableWrapper {
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  background: rgba(15, 23, 42, 0.4);
+}
+
+.table th,
+.table td {
+  padding: 10px 12px;
+  text-align: left;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+}
+
+.table th {
+  background: rgba(30, 41, 59, 0.6);
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.table tr:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+/* Vista previa con aspecto de plantilla blanca y casillas como Excel */
+.previewSection .table thead th {
+  background: #ffffff;
+  color: #111827;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  text-align: center;
+  border: 1px solid #d1d5db;
+}
+
+.previewSection .table tbody td {
+  text-align: center;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #111827;
+}
+
+.previewSection .table tbody tr:nth-child(even) td {
+  background: #ffffff;
+}
+
+.previewSection .table tbody tr:hover td {
+  background: #f3f4f6;
+}
+
+.filaInvalida td {
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.celdaOk {
+  color: #34d399;
+}
+
+.celdaError {
+  color: #fca5a5;
+  font-weight: 600;
+}
+
+.badgeOk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  color: #34d399;
+}
+
+.badgeError {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  color: #fca5a5;
+}
+
+.btnDetalle {
+  background: transparent;
+  border: none;
+  color: #f59e0b;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+}
+
+.btnDetalle:hover {
+  background: rgba(245, 158, 11, 0.15);
+}
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  backdrop-filter: blur(2px);
+}
+
+.modalPanel {
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  width: 90%;
+  max-width: 520px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modalHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.modalHeader h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #fff;
+}
+
+.btnCerrar {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.5rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.btnCerrar:hover {
+  color: #fff;
+}
+
+.listaErrores {
+  margin: 0;
+  padding: 16px 20px;
+  color: #fca5a5;
+  list-style: disc inside;
+  font-size: 0.9rem;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+.listaErrores li {
+  margin-bottom: 6px;
+}
+
+.notaEdicion {
+  margin: 0;
+  padding: 12px 20px;
+  font-size: 0.8rem;
+  color: #94a3b8;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  text-align: center;
+}
+
+.historialSection {
+  margin-top: 32px;
+}
+
+.historialSection h2 {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+  color: #fff;
+}
+
+.vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  color: #64748b;
+}
+
+.vacio p {
+  margin-top: 12px;
+  font-size: 0.95rem;
+}
+
+.estadoBadge {
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 768px) {
+  .container {
+    padding: 16px;
+  }
+  .header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .headerActions {
+    align-self: flex-start;
+  }
+  .table th,
+  .table td {
+    padding: 8px 6px;
+    font-size: 0.75rem;
+  }
+}
