@@ -117,6 +117,13 @@ const [usuarioPendiente, setUsuarioPendiente] = useState(null);
   const [tipoFormateoSeleccionado, setTipoFormateoSeleccionado] = useState(null); // 'mes' o 'total'
   const [mesFormateo, setMesFormateo] = useState('');
   const [anioFormateo, setAnioFormateo] = useState('');
+  const [usuarioFormateo, setUsuarioFormateo] = useState(''); // Usuario para formatear por responsable
+  const [dropdownTGAbierto, setDropdownTGAbierto] = useState(false);   // Dropdown Tabla General + Almacén
+  const [dropdownSalidasAbierto, setDropdownSalidasAbierto] = useState(false); // Dropdown Salidas + Ventas
+  const [dropdownTGSeleccionado, setDropdownTGSeleccionado] = useState(null); // 'excel_interno' | 'almacen' | null
+  const [dropdownSalidasSeleccionado, setDropdownSalidasSeleccionado] = useState(null); // 'despachos' | 'ventas' | null
+  const [dropdownInformesAbierto, setDropdownInformesAbierto] = useState(false); // Dropdown Informes + Usuarios
+  const [dropdownInformesSeleccionado, setDropdownInformesSeleccionado] = useState(null); // 'informes' | 'gestion_usuarios' | null
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 50;
 
@@ -426,6 +433,21 @@ const [verPassword, setVerPassword] = useState(false);
 
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // Cerrar dropdowns al hacer clic fuera de ellos
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      const nav = document.querySelector('.nav-actions');
+      if (nav && !nav.contains(e.target)) {
+        setDropdownTGAbierto(false);
+        setDropdownSalidasAbierto(false);
+        setDropdownInformesAbierto(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   // --- EFECTO 2: Suscripción a Firebase (solo para roles que usan la UI principal) ---
@@ -933,12 +955,13 @@ if (!editandoId) {
       }
     }
 
+  const eraEdicion = !!editandoId; // Guardar antes de resetear editandoId
   alert(`✅ ${editandoId ? 'Actualizado' : 'Registrado'} correctamente por ${usuarioLogueado?.nombre || "Usuario"}`);
     cancelarEdicion();
 
-    // Si es nuevo, va al almacén. Si es edición, regresa a la Tabla General.
-    if (!editandoId) {
-      setPestanaActual("almacen");
+    // Si es nuevo, va a Tabla General. Si es edición, regresa a la Tabla General.
+    if (!eraEdicion) {
+      setPestanaActual("excel_interno");
     } else {
       setPestanaActual("excel_interno");
     }
@@ -1044,6 +1067,18 @@ const handleFormatearInventario = async () => {
         return parseInt(mes) === parseInt(mesFormateo) && parseInt(anio) === parseInt(anioFormateo);
       });
       mensajeConfirmacion = `⚠️ Estás a punto de eliminar ${laptopsAEliminar.length} equipos del mes ${mesFormateo}/${anioFormateo}. Esta acción es IRREVERSIBLE. ¿Estás ABSOLUTAMENTE seguro?`;
+    } else if (tipoFormateoSeleccionado === 'usuario' && usuarioFormateo) {
+      const nombreUsuarioBuscado = String(usuarioFormateo).trim().toUpperCase();
+      laptopsAEliminar = laptops.filter(lap => {
+        const campoResponsable = lap.responsable || lap.vendedor;
+        const responsableEquipo = String(
+          (typeof campoResponsable === 'object' && campoResponsable !== null)
+            ? campoResponsable.nombre
+            : campoResponsable
+        ).trim().toUpperCase();
+        return responsableEquipo === nombreUsuarioBuscado;
+      });
+      mensajeConfirmacion = `⚠️ Estás a punto de eliminar ${laptopsAEliminar.length} equipos del usuario "${usuarioFormateo}". Esta acción es IRREVERSIBLE. ¿Estás ABSOLUTAMENTE seguro?`;
     } else {
       alert("❌ Selección de formateo inválida.");
       setCargando(false);
@@ -1074,6 +1109,7 @@ const handleFormatearInventario = async () => {
     setCodigoConfirmacion("");
     setMesFormateo("");
     setAnioFormateo("");
+    setUsuarioFormateo("");
     setTipoFormateoSeleccionado(null);
     setEasterEggConfirmado(false); // Resetear easter egg
   } catch (err) {
@@ -1214,28 +1250,45 @@ const laptopsFiltradas = laptops.filter(lap => {
 // --- Lógica para el menú de navegación desplazable ---
   const navItems = useMemo(() => {
     const items = [];
-    if (tienePermiso(PERMISSIONS.VER_TABLA_GENERAL)) {
-      items.push({ pestana: 'excel_interno', texto: '📊 Tabla General', style: { border: '1px solid rgba(0, 255, 255, 0.4)', whiteSpace: 'nowrap', '--color-activo': '#10b981' } });
+
+    // Dropdown: Tabla General + Almacén
+    if (tienePermiso(PERMISSIONS.VER_TABLA_GENERAL) || tienePermiso(PERMISSIONS.VER_ALMACEN)) {
+      items.push({
+        pestana: 'dropdown_tg',
+        texto: '📊 TABLA GENERAL ▾',
+        esDropdown: true,
+        estilo: 'dropdown-tg',
+        style: { border: '1px solid rgba(0, 255, 255, 0.4)', whiteSpace: 'nowrap', '--color-activo': '#10b981' }
+      });
     }
-  
-    if (tienePermiso(PERMISSIONS.VER_VENTAS)) {
-      items.push({ pestana: 'ventas', texto: '💰 VENTAS', style: { border: '1px solid rgba(255, 193, 7, 0.4)', whiteSpace: 'nowrap', '--color-activo': '#f59e0b' } });
-      items.push({ pestana: 'despachos', texto: '🚚 SALIDAS', style: { border: '1px solid rgba(59, 130, 246, 0.5)', whiteSpace: 'nowrap', '--color-activo': '#3b82f6' } });
+
+    // Dropdown: Salidas + Ventas
+    if (tienePermiso(PERMISSIONS.VER_DESPACHOS) || tienePermiso(PERMISSIONS.VER_VENTAS)) {
+      items.push({
+        pestana: 'dropdown_salidas',
+        texto: '🚚 SALIDAS ▾',
+        esDropdown: true,
+        estilo: 'dropdown-salidas',
+        style: { border: '1px solid rgba(59, 130, 246, 0.5)', whiteSpace: 'nowrap', '--color-activo': '#3b82f6' }
+      });
     }
-    if (tienePermiso(PERMISSIONS.VER_ALMACEN)) {
-      items.push({ pestana: 'almacen', texto: '📖 ALMACÉN', style: { border: '1px solid rgba(0, 123, 255, 0.5)', whiteSpace: 'nowrap', '--color-activo': '#0ea5e9' } });
-    }
+
     if (tienePermiso(PERMISSIONS.REGISTRAR)) {
       items.push({ pestana: 'registro', texto: `➕ ${editandoId ? 'EDITAR' : 'REGISTRAR'}`, style: { border: '1px solid rgba(138, 43, 226, 0.5)', whiteSpace: 'nowrap', '--color-activo': '#a855f7' } });
     }
-    if (tienePermiso(PERMISSIONS.GESTIONAR_USUARIOS)) {
-      items.push({ pestana: 'gestion_usuarios', texto: '👤 USUARIOS', style: { border: '1px solid rgba(255, 105, 180, 0.6)', whiteSpace: 'nowrap', '--color-activo': '#ec4899' } });
-    }
-     if (tienePermiso(PERMISSIONS.VER_INFORMES)) {
-      items.push({ pestana: 'informes', texto: cargando ? '...' : '📧 INFORMES', className: 'btn-header-report', style: { border: '1px solid rgba(0, 255, 127, 0.5)', whiteSpace: 'nowrap', '--color-activo': '#3b82f6' } });
+
+    // Dropdown: Informes + Usuarios
+    if (tienePermiso(PERMISSIONS.VER_INFORMES) || tienePermiso(PERMISSIONS.GESTIONAR_USUARIOS)) {
+      items.push({
+        pestana: 'dropdown_informes',
+        texto: '📧 INFORMES ▾',
+        esDropdown: true,
+        estilo: 'dropdown-informes',
+        style: { border: '1px solid rgba(0, 255, 127, 0.5)', whiteSpace: 'nowrap', '--color-activo': '#3b82f6' }
+      });
     }
     if (tienePermiso(PERMISSIONS.VER_ALMACENES)) {
-      items.push({ pestana: 'almacenes', texto: '📦 ALMACENES', style: { border: '1px solid rgba(59, 130, 246, 0.5)', whiteSpace: 'nowrap', '--color-activo': '#3b82f6' } });
+      items.push({ pestana: 'almacenes', texto: '📦 IMPORTACION', style: { border: '1px solid rgba(59, 130, 246, 0.5)', whiteSpace: 'nowrap', '--color-activo': '#3b82f6' } });
     }
     return items;
   }, [tienePermiso, cargando, editandoId]);
@@ -1640,7 +1693,7 @@ if (!autenticado) {
               <>
                 <h2 style={{ color: '#ef4444', marginTop: 0 }}>🗑️ FORMATEAR INVENTARIO</h2>
                 <p style={{ color: '#aaa', fontSize: '0.9rem', marginBottom: '20px' }}>
-                  Esta acción eliminará equipos de forma PERMANENTE, Por favor seleccione el período, MES o TODO.
+                  Esta acción eliminará equipos de forma PERMANENTE, Por favor seleccione el período, MES, TODO o USUARIO.
                 </p>
 
                 {/* Selector de tipo de formateo */}
@@ -1661,7 +1714,7 @@ if (!autenticado) {
                   </button>
                   <button 
                     type="button"
-                    onClick={() => { setTipoFormateoSeleccionado('total'); setMesFormateo(''); setAnioFormateo(''); setCodigoConfirmacion(''); }}
+                    onClick={() => { setTipoFormateoSeleccionado('total'); setMesFormateo(''); setAnioFormateo(''); setUsuarioFormateo(''); setCodigoConfirmacion(''); }}
                     style={{
                       flex: 1, padding: '10px', borderRadius: '8px', border: 'none',
                       background: tipoFormateoSeleccionado === 'total' ? '#ef4444' : 'transparent',
@@ -1669,6 +1722,17 @@ if (!autenticado) {
                     }}
                   >
                     TODO EL INVENTARIO
+                  </button>
+                  <button 
+                    type="button"
+                    onClick={() => { setTipoFormateoSeleccionado('usuario'); setMesFormateo(''); setAnioFormateo(''); setCodigoConfirmacion(''); }}
+                    style={{
+                      flex: 1, padding: '10px', borderRadius: '8px', border: 'none',
+                      background: tipoFormateoSeleccionado === 'usuario' ? '#ef4444' : 'transparent',
+                      color: '#fff', cursor: 'pointer', fontWeight: 'bold', transition: '0.3s'
+                    }}
+                  >
+                    POR USUARIO
                   </button>
                 </div>
 
@@ -1693,6 +1757,20 @@ if (!autenticado) {
                       {Array.from({ length: 7 }, (_, i) => new Date().getFullYear() - 5 + i).map(y => (
                         <option key={y} value={y}>{y}</option>
                       ))}
+                    </select>
+                  </div>
+                )}
+                {tipoFormateoSeleccionado === 'usuario' && (
+                  <div style={{ marginBottom: '20px' }}>
+                    <select
+                      value={usuarioFormateo}
+                      onChange={(e) => setUsuarioFormateo(e.target.value)}
+                      style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #333', background: '#0F172A', color: '#fff' }}
+                    >
+                      <option value="">Selecciona Usuario</option>
+                      <option value="YAEL">YAEL</option>
+                      <option value="RAY">TIENDA PRINCIPAL</option>
+                      <option value="JEFE">GENERAL</option>
                     </select>
                   </div>
                 )}
@@ -1725,7 +1803,7 @@ if (!autenticado) {
                   <button 
                     onClick={handleFormatearInventario}
                     className="report-btn"
-                    disabled={cargando || codigoConfirmacion !== '2260' || (tipoFormateoSeleccionado === 'mes' && (!mesFormateo || !anioFormateo))}
+                    disabled={cargando || codigoConfirmacion !== '2260' || (tipoFormateoSeleccionado === 'mes' && (!mesFormateo || !anioFormateo)) || (tipoFormateoSeleccionado === 'usuario' && !usuarioFormateo)}
                     style={{ border: '1px solid #ef4444', color: '#ef4444', marginBottom: '10px' }}
                   >
                     {cargando ? '⏳ FORMATEANDO...' : '🗑️ CONFIRMAR FORMATEO'}
@@ -1738,6 +1816,7 @@ if (!autenticado) {
                     setCodigoConfirmacion('');
                     setMesFormateo(''); // Mantener reseteo
                     setAnioFormateo(''); // Mantener reseteo
+                    setUsuarioFormateo(''); // Resetear usuario seleccionado
                     setTipoFormateoSeleccionado(null);
                     setEasterEggConfirmado(false); // Añadir reseteo
                   }}
@@ -1865,17 +1944,161 @@ if (!autenticado) {
                   transition: 'transform 0.4s ease-in-out'
                 }}
               >
-                {navItems.map(item => (
-                  <button 
-                    key={item.pestana} 
-                    className={`${pestanaActual === item.pestana ? 'nav-btn active' : 'nav-btn'} ${item.className || ''}`} 
-                    onClick={() => setPestanaActual(item.pestana)} 
-                    style={item.style}
-                    disabled={editandoId !== null} // <-- AQUÍ ESTÁ LA MAGIA
-                  >
-                    {item.texto}
-                  </button>
-                ))}
+                {navItems.map((item, i) => {
+                  if (item.esDropdown) {
+                    const isOpen = item.estilo === 'dropdown-tg' ? dropdownTGAbierto :
+                                   item.estilo === 'dropdown-salidas' ? dropdownSalidasAbierto : dropdownInformesAbierto;
+
+                    const toggleDropdown = () => {
+                      if (item.estilo === 'dropdown-tg') {
+                        setDropdownTGAbierto(prev => !prev);
+                        setDropdownSalidasAbierto(false);
+                        setDropdownInformesAbierto(false);
+                      } else if (item.estilo === 'dropdown-salidas') {
+                        setDropdownSalidasAbierto(prev => !prev);
+                        setDropdownTGAbierto(false);
+                        setDropdownInformesAbierto(false);
+                      } else {
+                        setDropdownInformesAbierto(prev => !prev);
+                        setDropdownTGAbierto(false);
+                        setDropdownSalidasAbierto(false);
+                      }
+                    };
+
+                    // Texto dinámico del botón padre según selección activa
+                    let textoPadre = item.texto;
+                    if (item.estilo === 'dropdown-tg') {
+                      if (dropdownTGSeleccionado === 'excel_interno') textoPadre = '📊 TABLA GENERAL ▾';
+                      else if (dropdownTGSeleccionado === 'almacen') textoPadre = '📖 ALMACÉN ▾';
+                    } else if (item.estilo === 'dropdown-salidas') {
+                      if (dropdownSalidasSeleccionado === 'despachos') textoPadre = '🚚 SALIDAS ▾';
+                      else if (dropdownSalidasSeleccionado === 'ventas') textoPadre = '💰 VENTAS ▾';
+                    } else if (item.estilo === 'dropdown-informes') {
+                      if (dropdownInformesSeleccionado === 'informes') textoPadre = '📧 INFORMES ▾';
+                      else if (dropdownInformesSeleccionado === 'gestion_usuarios') textoPadre = '👤 USUARIOS ▾';
+                    }
+
+                    return (
+                      <div key={item.pestana} style={{ position: 'relative', display: 'inline-block' }}>
+                        <button
+                          key={item.pestana + '-btn'}
+                          type="button"
+                          className={`nav-btn ${pestanaActual === item.pestana || pestanaActual === dropdownTGSeleccionado || pestanaActual === dropdownSalidasSeleccionado || pestanaActual === dropdownInformesSeleccionado ? 'active' : ''} ${item.className || ''} ${isOpen ? 'dropdown-open' : ''}`}
+                          onMouseDown={(e) => { e.stopPropagation(); toggleDropdown(); }}
+                          style={item.style}
+                        >
+                          {textoPadre}
+                        </button>
+
+                        {/* Opciones del dropdown Tabla General + Almacén */}
+                        {item.estilo === 'dropdown-tg' && dropdownTGAbierto && (
+                          <div className="dropdown-menu">
+                            {tienePermiso(PERMISSIONS.VER_TABLA_GENERAL) && (
+                              <button
+                                key="dg-tg"
+                                className="dropdown-item"
+                                type="button"
+                                onMouseDown={(e) => { e.stopPropagation(); }}
+                                onClick={() => { setPestanaActual('excel_interno'); setDropdownTGSeleccionado('excel_interno'); setDropdownTGAbierto(false); }}
+                              >
+                                📊 Tabla General
+                              </button>
+                            )}
+                            {tienePermiso(PERMISSIONS.VER_ALMACEN) && (
+                              <button
+                                key="dg-almacen"
+                                className="dropdown-item"
+                                type="button"
+                                onMouseDown={(e) => { e.stopPropagation(); }}
+                                onClick={() => { setPestanaActual('almacen'); setDropdownTGSeleccionado('almacen'); setDropdownTGAbierto(false); }}
+                              >
+                                📖 Almacén
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Opciones del dropdown Salidas + Ventas */}
+                        {item.estilo === 'dropdown-salidas' && dropdownSalidasAbierto && (
+                          <div className="dropdown-menu">
+                            {tienePermiso(PERMISSIONS.VER_DESPACHOS) && (
+                              <button
+                                key="dg-salidas"
+                                className="dropdown-item"
+                                type="button"
+                                onMouseDown={(e) => { e.stopPropagation(); }}
+                                onClick={() => { setPestanaActual('despachos'); setDropdownSalidasSeleccionado('despachos'); setDropdownSalidasAbierto(false); }}
+                              >
+                                🚚 Salidas
+                              </button>
+                            )}
+                            {tienePermiso(PERMISSIONS.VER_VENTAS) && (
+                              <button
+                                key="dg-ventas"
+                                className="dropdown-item"
+                                type="button"
+                                onMouseDown={(e) => { e.stopPropagation(); }}
+                                onClick={() => { setPestanaActual('ventas'); setDropdownSalidasSeleccionado('ventas'); setDropdownSalidasAbierto(false); }}
+                              >
+                                💰 Ventas
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Opciones del dropdown Informes + Usuarios */}
+                        {item.estilo === 'dropdown-informes' && dropdownInformesAbierto && (
+                          <div className="dropdown-menu">
+                            {tienePermiso(PERMISSIONS.VER_INFORMES) && (
+                              <button
+                                key="dg-informes"
+                                className="dropdown-item"
+                                type="button"
+                                onMouseDown={(e) => { e.stopPropagation(); }}
+                                onClick={() => { setPestanaActual('informes'); setDropdownInformesSeleccionado('informes'); setDropdownInformesAbierto(false); setDropdownTGAbierto(false); setDropdownSalidasAbierto(false); }}
+                              >
+                                📧 Informes
+                              </button>
+                            )}
+                            {tienePermiso(PERMISSIONS.GESTIONAR_USUARIOS) && (
+                              <button
+                                key="dg-usuarios"
+                                className="dropdown-item"
+                                type="button"
+                                onMouseDown={(e) => { e.stopPropagation(); }}
+                                onClick={() => { setPestanaActual('gestion_usuarios'); setDropdownInformesSeleccionado('gestion_usuarios'); setDropdownInformesAbierto(false); setDropdownTGAbierto(false); setDropdownSalidasAbierto(false); }}
+                              >
+                                👤 Usuarios
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  {/* Botón normal */}
+                  return (
+                    <button 
+                      key={item.pestana} 
+                      type="button"
+                      className={`${pestanaActual === item.pestana ? 'nav-btn active' : 'nav-btn'} ${item.className || ''}`} 
+                      onMouseDown={(e) => { e.stopPropagation(); }}
+                      onClick={() => {
+                        setPestanaActual(item.pestana);
+                        setDropdownTGAbierto(false);
+                        setDropdownSalidasAbierto(false);
+                        setDropdownInformesAbierto(false);
+                        setDropdownTGSeleccionado(null);
+                        setDropdownSalidasSeleccionado(null);
+                        setDropdownInformesSeleccionado(null);
+                      }} 
+                      style={item.style}
+                    >
+                      {item.texto}
+                    </button>
+                  );
+                })}
               </nav>
             </div>
             {canScroll && (

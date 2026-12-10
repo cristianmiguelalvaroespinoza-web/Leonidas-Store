@@ -376,9 +376,58 @@ body {
    ESTILOS PARA NAVEGACIÓN CON SCROLL (App.jsx)
    ============================================================ */
 .nav-actions-wrapper {
-  overflow: hidden;
+  overflow: visible;
   /* Ancho para mostrar aprox 5 botones. El resto se oculta y se accede con scroll */
   max-width: 850px; 
+}
+
+/* ============================================================
+   DROPDOWNS DE NAVEGACIÓN (Tabla General + Almacén | Salidas + Ventas)
+   ============================================================ */
+.dropdown-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 160px;
+  background: #1a1d23;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+  z-index: 50;
+  margin-top: 6px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.dropdown-item {
+  width: 100%;
+  padding: 10px 14px;
+  background: transparent;
+  border: none;
+  color: #e2e8f0;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+  white-space: nowrap;
+}
+
+.dropdown-item:hover {
+  background: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+}
+
+.dropdown-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Resaltar el botón padre cuando su dropdown está abierto */
+.nav-btn.dropdown-open {
+  background: rgba(0, 255, 127, 0.15);
+  border-color: #00ff7f;
+  color: #00ff7f;
 }
 
 .nav-arrow {
