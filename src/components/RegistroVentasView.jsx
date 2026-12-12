@@ -13,6 +13,7 @@ import { db } from '../firebase'; // Verifica que la ruta apunte a tu archivo fi
 import { collection, addDoc, onSnapshot, deleteDoc, doc, updateDoc } from 'firebase/firestore';
 // 🛡️ Validación de S/N únicos (nivel 3: feedback en tiempo real)
 import { buscarInventarioPorSerial, normalizarSerial } from '../services/api';
+import { PERMISSIONS } from '../permissions';
 
 // --- NOMBRES PARA MOSTRAR (SOLO VISUAL, NO AFECTA LOGIN NI DATOS) ---
 // "Ray" se muestra como "Tienda Principal" | "Jefe"/"Leonidas" se muestra como "General"
@@ -724,7 +725,7 @@ const RegistroVentasView = ({
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '15px', marginTop: '20px' }}>
             <div className={styles.campo}>
-              {usuarioLogueado?.rol === 'super_admin' || usuarioLogueado?.nombre?.toUpperCase().includes('PIA') ? (
+              {usuarioLogueado?.rol === 'super_admin' || usuarioLogueado?.nombre?.toUpperCase().includes('PIA') || usuarioLogueado?.permissions?.includes(PERMISSIONS.EDITAR_REGISTRO) ? (
                 <>
                   <label style={{ color: '#00ff7f', fontWeight: 'bold' }}>REGISTRADO Y LUGAR POR</label>
                   <select name="responsable" value={form.responsable || ""} onChange={manejarCambio} style={{ border: '1px solid #00ff7f', background: 'rgba(0, 255, 127, 0.05)', color: 'white' }}>
@@ -744,7 +745,7 @@ const RegistroVentasView = ({
               )}
             </div>
 
-            {usuarioLogueado?.rol === 'super_admin' || (usuarioLogueado?.nombre?.toUpperCase() === 'RAY') || (tienePermiso && tienePermiso('ASIGNAR_PRECIOS')) ? (
+            {usuarioLogueado?.rol === 'super_admin' || (usuarioLogueado?.nombre?.toUpperCase() === 'RAY') || (usuarioLogueado?.nombre?.toUpperCase() === 'BRUNELA') || (usuarioLogueado?.nombre?.toUpperCase() === 'MERY') || (tienePermiso && tienePermiso('ASIGNAR_PRECIOS')) ? (
                 <div className={styles.campo}>
                     <label style={{ color: '#00ff7f' }}>
                       PRECIO COSTO (S/.)
@@ -758,7 +759,7 @@ const RegistroVentasView = ({
             )}
             
             <div className={styles.campo}>
-                {usuarioLogueado?.rol === 'super_admin' || (usuarioLogueado?.nombre?.toUpperCase() === 'RAY') || (tienePermiso && tienePermiso('ASIGNAR_PRECIOS')) ? ( // Este es el campo PRECIO VENTA
+                {usuarioLogueado?.rol === 'super_admin' || (usuarioLogueado?.nombre?.toUpperCase() === 'RAY') || (usuarioLogueado?.nombre?.toUpperCase() === 'BRUNELA') || (usuarioLogueado?.nombre?.toUpperCase() === 'MERY') || (tienePermiso && tienePermiso('ASIGNAR_PRECIOS')) ? ( // Este es el campo PRECIO VENTA
                     <div className={styles.campo} style={{ gridColumn: 'span 2' }}> {/* Hace que abarque 2 columnas */}
                         <label>PRECIO DE VENTA (S/.)</label>
                         <input type="number" name="precio" value={form.precio} onChange={manejarCambio} style={{ height: '50px', fontSize: '1.2rem' }} />

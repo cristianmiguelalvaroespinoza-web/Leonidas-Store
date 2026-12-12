@@ -54,5 +54,23 @@ export const LISTA_USUARIOS = [
     nombre: "Personal administrador", 
     hoja: "https://docs.google.com/spreadsheets/d/1Ra3jKS2ynhlo_fdFYS6fm9R4gb0Dsk1xbxm1IY63sOQ/edit#gid=0",
     activo: true
+  },
+  { 
+    id: "U007", 
+    user: "brunela", 
+    pass: "brunela2026", 
+    rol: "administrador_ventas", 
+    nombre: "BRUNELA", 
+    hoja: "https://docs.google.com/spreadsheets/d/1Ra3jKS2ynhlo_fdFYS6fm9R4gb0Dsk1xbxm1IY63sOQ/edit#gid=0", 
+    activo: true 
+  },
+  { 
+    id: "U008", 
+    user: "mery", 
+    pass: "mery2026", 
+    rol: "administrador_ventas", 
+    nombre: "MERY", 
+    hoja: "https://docs.google.com/spreadsheets/d/1Ra3jKS2ynhlo_fdFYS6fm9R4gb0Dsk1xbxm1IY63sOQ/edit#gid=0", 
+    activo: true 
   }
 ];

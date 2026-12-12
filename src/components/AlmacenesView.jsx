@@ -7,6 +7,9 @@ import {
   query,
   orderBy,
   serverTimestamp,
+  doc,
+  updateDoc,
+  deleteDoc,
 } from 'firebase/firestore';
 import * as XLSX from 'xlsx-js-style';
 import {
@@ -15,6 +18,9 @@ import {
   Clock,
   Download,
   Save,
+  Edit,
+  Trash2,
+  X,
 } from 'lucide-react';
 import styles from './AlmacenesView.module.css';
 
@@ -22,24 +28,28 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
   const [archivo, setArchivo] = useState(null);
   const [nombreArchivo, setNombreArchivo] = useState('');
   const [filas, setFilas] = useState([]);
+  const [columnasExcel, setColumnasExcel] = useState([]);
+  const [datosCrudos, setDatosCrudos] = useState([]);
   const [errores, setErrores] = useState({});
   const [cargando, setCargando] = useState(false);
   const [importaciones, setImportaciones] = useState([]);
   const [mostrarVistaPrevia, setMostrarVistaPrevia] = useState(false);
   const [filaSeleccionada, setFilaSeleccionada] = useState(null);
+  const [editandoId, setEditandoId] = useState(null);
+  const [editData, setEditData] = useState({});
 
   const ALIASES = {
     tracking: ['tracking', 'n° tracking', 'numero tracking', 'número de tracking', 'n tracking', 'ntracking', 'cod tracking', 'cod_tracking'],
     almacen: ['almacén', 'almacen', 'alma', 'n° almacén', 'numero almacen'],
     proveedor: ['proveedor', 'proveedur', 'distribuidor', 'supplier'],
-    fechaCompra: ['fecha compra', 'fecha_compra', 'compra', 'fecha de compra'],
+    fechaCompra: ['fecha compra', 'fecha_compra', 'compra', 'fecha de compra', 'fecha', 'orden', 'order'],
     fechaLlegada: ['fecha llegada estimada', 'fecha_estimada_llegada', 'llegada estimada', 'fecha llegada', 'eta'],
-    marca: ['marca'],
-    modelo: ['modelo'],
-    serial: ['serial', 's/n', 'n° serie', 'numero de serie', 'serie'],
+    marca: ['marca', 'item'],
+    modelo: ['modelo', 'item'],
+    serial: ['serial', 's/n', 'n° serie', 'numero de serie', 'serie', 'número de serie'],
     cantidad: ['cantidad', 'cant', 'qty'],
-    precioCosto: ['precio costo', 'costo', 'precio_costo', 'costo unitario'],
-    observaciones: ['observaciones', 'observacion', 'notas', 'comentario'],
+    precioCosto: ['precio costo', 'costo', 'precio_costo', 'costo unitario', 'valor', 'precio'],
+    observaciones: ['observaciones', 'observacion', 'notas', 'comentario', 'estatus', 'conformidad'],
   };
 
   const obtenerValor = (fila, claves) => {
@@ -70,9 +80,8 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
 
   const validarFila = (fila, index) => {
     const errs = [];
-    if (!fila.numeroTracking) errs.push('Tracking requerido');
-    if (!fila.almacen) errs.push('Almacén requerido');
-    if (!fila.fechaEstimadaLlegada) errs.push('Fecha estimada de llegada requerida');
+    // Validación mínima para importación masiva desde Excel
+    // Solo validar cantidad y precio; tracking, almacen y fecha son opcionales
     if (isNaN(fila.cantidad) || fila.cantidad <= 0) errs.push('Cantidad inválida');
     if (isNaN(fila.precioCosto) || fila.precioCosto < 0) errs.push('Precio costo inválido');
     return errs;
@@ -88,6 +97,15 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
     });
     return () => unsub();
   }, []);
+
+  // Función para convertir número serial de Excel a fecha legible
+  const excelSerialToDate = (serial) => {
+    if (!serial && serial !== 0) return '';
+    // Excel serial date: días desde 1900-01-01
+    const excelEpoch = new Date(1899, 11, 30); // 1899-12-30
+    const date = new Date(excelEpoch.getTime() + serial * 24 * 60 * 60 * 1000);
+    return date.toLocaleDateString('es-PE', { year: 'numeric', month: '2-digit', day: '2-digit' });
+  };
 
   const manejarArchivo = (e) => {
     const file = e.target.files?.[0];
@@ -109,9 +127,25 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
         const buffer = evt.target.result;
         const libro = XLSX.read(buffer, { type: 'array' });
         const hoja = libro.Sheets[libro.SheetNames[0]];
-        const datosCrudos = XLSX.utils.sheet_to_json(hoja, { defval: '' });
+        // Leer desde la fila 4 (índice 3) donde están los encabezados reales (N°, FECHA, ORDER, etc.)
+        const datosCrudos = XLSX.utils.sheet_to_json(hoja, { range: 3, defval: '' });
 
-        const normalizadas = datosCrudos.map(normalizarFila);
+        // Obtener encabezados reales desde los datos, filtrando columnas __EMPTY
+        const encabezadosCompletos = datosCrudos.length > 0 ? Object.keys(datosCrudos[0]) : [];
+        const encabezados = encabezadosCompletos.filter(col => !col.toString().startsWith('__EMPTY') && col.trim() !== '');
+
+        // Filtrar datos crudos para eliminar columnas __EMPTY
+        const datosCrudosFiltrados = datosCrudos.map(fila => {
+          const filaFiltrada = {};
+          encabezadosCompletos.forEach(col => {
+            if (!col.toString().startsWith('__EMPTY') && col.trim() !== '') {
+              filaFiltrada[col] = fila[col];
+            }
+          });
+          return filaFiltrada;
+        });
+
+        const normalizadas = datosCrudosFiltrados.map(normalizarFila);
         const erroresNuevos = {};
         normalizadas.forEach((f, i) => {
           const e = validarFila(f, i);
@@ -119,6 +153,8 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
         });
 
         setFilas(normalizadas);
+        setColumnasExcel(encabezados);
+        setDatosCrudos(datosCrudosFiltrados);
         setErrores(erroresNuevos);
         setMostrarVistaPrevia(true);
       } catch (error) {
@@ -197,8 +233,11 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
     setCargando(true);
     try {
       let importados = 0;
+      let indexGlobal = 0;
       for (const fila of filasValidas) {
         const costoTotal = fila.cantidad * fila.precioCosto;
+        // Obtener los datos originales de esta fila desde el estado datosCrudos
+        const datosOriginales = datosCrudos[indexGlobal] || {};
         await addDoc(collection(db, 'ingresos_almacen'), {
           numeroTracking: fila.numeroTracking,
           almacen: fila.almacen,
@@ -221,13 +260,19 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
           fechaRegistro: serverTimestamp(),
           archivoOrigen: nombreArchivo,
           observaciones: fila.observaciones,
+          // Guardar todas las columnas originales del Excel exactamente como aparecen en la vista previa
+          ...datosOriginales,
+          columnasExcel: columnasExcel,
         });
         importados++;
+        indexGlobal++;
       }
       alert(`✅ Se importaron ${importados} ingreso(s) correctamente.`);
       setArchivo(null);
       setNombreArchivo('');
       setFilas([]);
+      setColumnasExcel([]);
+      setDatosCrudos([]);
       setErrores({});
       setMostrarVistaPrevia(false);
       setFilaSeleccionada(null);
@@ -271,6 +316,106 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
     } catch (error) {
       console.error('Error al cambiar estado:', error);
       alert('❌ No se pudo actualizar el estado.');
+    }
+  };
+
+  const handleEditClick = (inc) => {
+    setEditandoId(inc.id);
+    // Cargar todos los campos del Excel original si existen, además de los básicos
+    setEditData({
+      numeroTracking: inc.numeroTracking || '',
+      almacen: inc.almacen || '',
+      estado: inc.estado || 'PENDIENTE',
+      costoTotal: inc.costoTotal || 0,
+      observaciones: inc.observaciones || '',
+      // Campos originales del Excel para poder editarlos y guardarlos
+      nro: inc.nro || '',
+      fecha: inc.fecha || '',
+      order: inc.order || '',
+      numeroSerie: inc.numeroSerie || '',
+      item: inc.item || '',
+      cantidad: inc.cantidad || 1,
+      valor: inc.valor || 0,
+      tracking: inc.tracking || '',
+      estatus: inc.estatus || '',
+      conformidad: inc.conformidad || '',
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditandoId(null);
+    setEditData({});
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editandoId) return;
+    if (!window.confirm('¿Guardar los cambios realizados en este ingreso?')) return;
+    try {
+      const data = {
+        numeroTracking: editData.numeroTracking,
+        almacen: editData.almacen,
+        estado: editData.estado,
+        costoTotal: Number(editData.costoTotal) || 0,
+        observaciones: editData.observaciones,
+      };
+      // Buscar el ingreso actual para conservar los datos originales del Excel si existen
+      const incActual = importaciones.find((i) => i.id === editandoId);
+      if (incActual) {
+        // Conservar datosExcelOriginales y columnasExcel si ya existen
+        if (incActual.datosExcelOriginales) {
+          data.datosExcelOriginales = incActual.datosExcelOriginales;
+        }
+        if (incActual.columnasExcel) {
+          data.columnasExcel = incActual.columnasExcel;
+        }
+        // También incluir campos originales del Excel si vienen en editData
+        if (editData.nro && editData.nro !== '') data.nro = editData.nro;
+        if (editData.fecha && editData.fecha !== '') data.fecha = editData.fecha;
+        if (editData.order && editData.order !== '') data.order = editData.order;
+        if (editData.numeroSerie && editData.numeroSerie !== '') data.numeroSerie = editData.numeroSerie;
+        if (editData.item && editData.item !== '') data.item = editData.item;
+        if (editData.cantidad && editData.cantidad !== '') data.cantidad = Number(editData.cantidad) || 1;
+        if (editData.valor && editData.valor !== '') data.valor = Number(editData.valor) || 0;
+        if (editData.tracking && editData.tracking !== '') data.tracking = editData.tracking;
+        if (editData.estatus && editData.estatus !== '') data.estatus = editData.estatus;
+        if (editData.conformidad && editData.conformidad !== '') data.conformidad = editData.conformidad;
+      }
+      await updateDoc(doc(db, 'ingresos_almacen', editandoId), data);
+      alert('✅ Ingreso actualizado correctamente.');
+      setEditandoId(null);
+      setEditData({});
+    } catch (error) {
+      console.error('Error al editar ingreso:', error);
+      alert('❌ No se pudo actualizar el ingreso: ' + error.message);
+    }
+  };
+
+  const editarImportacion = async (id, data) => {
+    try {
+      await updateDoc(doc(db, 'ingresos_almacen', id), data);
+      alert('✅ Ingreso actualizado correctamente.');
+    } catch (error) {
+      console.error('Error al editar ingreso:', error);
+      alert('❌ No se pudo actualizar el ingreso: ' + error.message);
+    }
+  };
+
+  const eliminarTodasImportaciones = async () => {
+    if (importaciones.length === 0) {
+      alert('⚠️ No hay registros para eliminar.');
+      return;
+    }
+    if (!window.confirm(`¿Eliminar TODOS los ${importaciones.length} ingresos de almacenes? Esta acción no se puede deshacer.`)) return;
+    try {
+      const q = query(collection(db, 'ingresos_almacen'));
+      const { getDocs } = await import('firebase/firestore');
+      const snap = await getDocs(q);
+      const batchPromises = snap.docs.map((d) => deleteDoc(doc(db, 'ingresos_almacen', d.id)));
+      await Promise.all(batchPromises);
+      alert(`✅ Se eliminaron ${snap.docs.length} ingreso(s) correctamente.`);
+    } catch (error) {
+      console.error('Error al eliminar todos:', error);
+      alert('❌ No se pudieron eliminar los registros: ' + error.message);
     }
   };
 
@@ -318,6 +463,8 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
                 setArchivo(null);
                 setNombreArchivo('');
                 setFilas([]);
+                setColumnasExcel([]);
+                setDatosCrudos([]);
                 setErrores({});
                 setMostrarVistaPrevia(false);
               }}
@@ -331,7 +478,7 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
       {mostrarVistaPrevia && filas.length > 0 && (
         <section className={styles.previewSection}>
           <div className={styles.previewHeader}>
-            <h2>Vista previa ({filas.length} fila(s))</h2>
+            <h2>Vista previa ({filas.length} fila(s) × {columnasExcel.length} columna(s))</h2>
             <button
               className={styles.btnImport}
               disabled={cargando}
@@ -343,33 +490,27 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
                 </>
               ) : (
                 <>
-                  <Save size={18} /> Importar a Almacenes
+                  <Save size={18} /> Importar Almacén
                 </>
               )}
             </button>
           </div>
 
           <div className={styles.tableWrapper}>
+            <div className={styles.excelHeader}>
+              <strong>ALMACÉN 1: INFORME DE COMPRAS JULIO 2026</strong>
+            </div>
             <table className={styles.table}>
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>Tracking</th>
-                  <th>Almacén</th>
-                  <th>Proveedor</th>
-                  <th>Fecha Compra</th>
-                  <th>Fecha Llegada Est.</th>
-                  <th>Marca</th>
-                  <th>Modelo</th>
-                  <th>Serial</th>
-                  <th>Cant.</th>
-                  <th>Precio Costo</th>
-                  <th>Estado fila</th>
-                  <th>Acciones</th>
+                  {columnasExcel.map((col, idx) => (
+                    <th key={idx}>{col}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {filas.map((fila, index) => {
+                {datosCrudos.map((fila, index) => {
                   const filaErrores = errores[index] || [];
                   const valida = filaErrores.length === 0;
                   return (
@@ -378,36 +519,25 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
                       className={`${styles.fila} ${!valida ? styles.filaInvalida : ''}`}
                     >
                       <td>{index + 1}</td>
-                      <td className={valida ? styles.celdaOk : styles.celdaError}>
-                        {fila.numeroTracking || '—'}
-                      </td>
-                      <td>{fila.almacen || '—'}</td>
-                      <td>{fila.proveedor || '—'}</td>
-                      <td>{fila.fechaCompra || '—'}</td>
-                      <td>{fila.fechaEstimadaLlegada || '—'}</td>
-                      <td>{fila.marca || '—'}</td>
-                      <td>{fila.modelo || '—'}</td>
-                      <td>{fila.serial || '—'}</td>
-                      <td>{fila.cantidad}</td>
-                      <td>S/ {fila.precioCosto.toFixed(2)}</td>
-                      <td>
-                        {valida ? (
-                          <span className={styles.badgeOk}>✓ Válida</span>
-                        ) : (
-                          <span className={styles.badgeError}>✗ Inválida</span>
-                        )}
-                      </td>
-                      <td>
-                        {!valida && (
-                          <button
-                            className={styles.btnDetalle}
-                            onClick={() => setFilaSeleccionada(index)}
-                            title="Ver errores"
+                      {columnasExcel.map((col, idx) => {
+                        let valor = fila[col];
+                        // Convertir números seriales de Excel a fechas legibles para columnas de fecha
+                        if (
+                          (col.toLowerCase().includes('fecha') || col.toLowerCase().includes('llegada')) &&
+                          !isNaN(Number(valor)) &&
+                          valor !== ''
+                        ) {
+                          valor = excelSerialToDate(Number(valor));
+                        }
+                        return (
+                          <td
+                            key={idx}
+                            className={valida ? styles.celdaOk : styles.celdaError}
                           >
-                            <AlertTriangle size={16} />
-                          </button>
-                        )}
-                      </td>
+                            {valor === undefined || valor === null || valor === '' ? '—' : valor}
+                          </td>
+                        );
+                      })}
                     </tr>
                   );
                 })}
@@ -442,48 +572,233 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
           )}
 
       <section className={styles.historialSection}>
-        <h2>Historial de ingresos en almacenes</h2>
+        <div className={styles.historialHeader}>
+          <h2>Historial de ingresos en almacenes</h2>
+          <div className={styles.historialActions}>
+            {importaciones.length > 0 && (
+              <>
+                <button
+                  className={`${styles.btn} ${styles.btnEditar}`}
+                  onClick={eliminarTodasImportaciones}
+                  title="Eliminar todo el historial"
+                >
+                  <Trash2 size={16} /> Eliminar todo
+                </button>
+              </>
+            )}
+          </div>
+        </div>
         {importaciones.length === 0 ? (
           <div className={styles.vacio}>
             <Clock size={32} />
             <p>No hay importaciones registradas todavía.</p>
           </div>
         ) : (
-          <div className={styles.tableWrapper}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Tracking</th>
-                  <th>Almacén</th>
-                  <th>Estado</th>
-                  <th>Costo total</th>
-                  <th>Fecha registro</th>
-                  <th>Responsable</th>
-                  <th>Archivo</th>
-                </tr>
-              </thead>
-              <tbody>
-                {importaciones.map((inc) => (
-                  <tr key={inc.id}>
-                    <td>{inc.numeroTracking}</td>
-                    <td>{inc.almacen}</td>
-                    <td>
-                      <span
-                        className={styles.estadoBadge}
-                        style={{ background: `${obtenerColorEstado(inc.estado)}22`, color: obtenerColorEstado(inc.estado) }}
-                      >
-                        {etiquetaEstado(inc.estado)}
-                      </span>
-                    </td>
-                    <td>S/ {Number(inc.costoTotal || 0).toFixed(2)}</td>
-                    <td>{inc.fechaRegistro?.toDate?.()?.toLocaleDateString?.() || inc.fechaRegistro || '—'}</td>
-                    <td>{inc.responsable || '—'}</td>
-                    <td>{inc.archivoOrigen || '—'}</td>
+          <>
+            <div className={styles.tableWrapper}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Tracking</th>
+                    <th>Almacén</th>
+                    <th>Estado</th>
+                    <th>Costo total</th>
+                    <th>Fecha registro</th>
+                    <th>Responsable</th>
+                    <th>Archivo</th>
+                    <th className={styles.accionesCol}>Acciones</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {importaciones.map((inc) => (
+                    <tr key={inc.id}>
+                      <td>{inc.numeroTracking}</td>
+                      <td>{inc.almacen}</td>
+                      <td>
+                        <span
+                          className={styles.estadoBadge}
+                          style={{ background: `${obtenerColorEstado(inc.estado)}22`, color: obtenerColorEstado(inc.estado) }}
+                        >
+                          {etiquetaEstado(inc.estado)}
+                        </span>
+                      </td>
+                      <td>S/ {Number(inc.costoTotal || 0).toFixed(2)}</td>
+                      <td>{inc.fechaRegistro?.toDate?.()?.toLocaleDateString?.() || inc.fechaRegistro || '—'}</td>
+                      <td>{inc.responsable || '—'}</td>
+                      <td>{inc.archivoOrigen || '—'}</td>
+                      <td className={styles.accionesCol}>
+                        <button
+                          className={styles.btnEditarRow}
+                          onClick={() => handleEditClick(inc)}
+                          title="Editar datos"
+                          disabled={editandoId !== null && editandoId !== inc.id}
+                        >
+                          {editandoId === inc.id ? (
+                            <>
+                              <Save size={14} /> Guardar
+                            </>
+                          ) : (
+                            <>
+                              <Edit size={14} /> Editar
+                            </>
+                          )}
+                        </button>
+                        {editandoId === inc.id && (
+                          <button
+                            className={styles.btnCancelarRow}
+                            onClick={handleCancelEdit}
+                            title="Cancelar edición"
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {editandoId !== null && (
+              <div className={styles.editForm}>
+                <h3>Editar ingreso</h3>
+                <div className={styles.editFormGrid}>
+                  <div className={styles.editField}>
+                    <label>Tracking</label>
+                    <input
+                      type="text"
+                      value={editData.numeroTracking}
+                      onChange={(e) => setEditData({ ...editData, numeroTracking: e.target.value })}
+                    />
+                  </div>
+                  <div className={styles.editField}>
+                    <label>Almacén</label>
+                    <input
+                      type="text"
+                      value={editData.almacen}
+                      onChange={(e) => setEditData({ ...editData, almacen: e.target.value })}
+                    />
+                  </div>
+                  <div className={styles.editField}>
+                    <label>Estado</label>
+                    <select
+                      value={editData.estado}
+                      onChange={(e) => setEditData({ ...editData, estado: e.target.value })}
+                    >
+                      <option value="PENDIENTE">Pendiente</option>
+                      <option value="EN_TRANSITO">En tránsito</option>
+                      <option value="LLEGADO">Llegado</option>
+                      <option value="CANCELADO">Cancelado</option>
+                    </select>
+                  </div>
+                  <div className={styles.editField}>
+                    <label>Costo total (S/)</label>
+                    <input
+                      type="number"
+                      value={editData.costoTotal}
+                      onChange={(e) => setEditData({ ...editData, costoTotal: e.target.value })}
+                    />
+                  </div>
+                  <div className={styles.editField}>
+                    <label>Observaciones</label>
+                    <input
+                      type="text"
+                      value={editData.observaciones}
+                      onChange={(e) => setEditData({ ...editData, observaciones: e.target.value })}
+                    />
+                  </div>
+                  <div className={styles.editField}>
+                    <label>N°</label>
+                    <input
+                      type="text"
+                      value={editData.nro}
+                      onChange={(e) => setEditData({ ...editData, nro: e.target.value })}
+                    />
+                  </div>
+                  <div className={styles.editField}>
+                    <label>Fecha</label>
+                    <input
+                      type="text"
+                      value={editData.fecha}
+                      onChange={(e) => setEditData({ ...editData, fecha: e.target.value })}
+                    />
+                  </div>
+                  <div className={styles.editField}>
+                    <label>Order</label>
+                    <input
+                      type="text"
+                      value={editData.order}
+                      onChange={(e) => setEditData({ ...editData, order: e.target.value })}
+                    />
+                  </div>
+                  <div className={styles.editField}>
+                    <label>Número de Serie</label>
+                    <input
+                      type="text"
+                      value={editData.numeroSerie}
+                      onChange={(e) => setEditData({ ...editData, numeroSerie: e.target.value })}
+                    />
+                  </div>
+                  <div className={styles.editField}>
+                    <label>Item</label>
+                    <input
+                      type="text"
+                      value={editData.item}
+                      onChange={(e) => setEditData({ ...editData, item: e.target.value })}
+                    />
+                  </div>
+                  <div className={styles.editField}>
+                    <label>Cantidad</label>
+                    <input
+                      type="number"
+                      value={editData.cantidad}
+                      onChange={(e) => setEditData({ ...editData, cantidad: e.target.value })}
+                    />
+                  </div>
+                  <div className={styles.editField}>
+                    <label>Valor</label>
+                    <input
+                      type="number"
+                      value={editData.valor}
+                      onChange={(e) => setEditData({ ...editData, valor: e.target.value })}
+                    />
+                  </div>
+                  <div className={styles.editField}>
+                    <label>Tracking</label>
+                    <input
+                      type="text"
+                      value={editData.tracking}
+                      onChange={(e) => setEditData({ ...editData, tracking: e.target.value })}
+                    />
+                  </div>
+                  <div className={styles.editField}>
+                    <label>Estatus</label>
+                    <input
+                      type="text"
+                      value={editData.estatus}
+                      onChange={(e) => setEditData({ ...editData, estatus: e.target.value })}
+                    />
+                  </div>
+                  <div className={styles.editField}>
+                    <label>Conformidad</label>
+                    <input
+                      type="text"
+                      value={editData.conformidad}
+                      onChange={(e) => setEditData({ ...editData, conformidad: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className={styles.editFormActions}>
+                  <button className={styles.btnSaveEdit} onClick={handleSaveEdit}>
+                    <Save size={16} /> Guardar cambios
+                  </button>
+                  <button className={styles.btnCancelEdit} onClick={handleCancelEdit}>
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </section>
     </div>

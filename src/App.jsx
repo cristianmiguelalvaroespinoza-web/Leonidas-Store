@@ -908,7 +908,10 @@ const enviarInformeDiarioEmailJS = async (params = {}) => {
       // --- VALIDACIÓN DE RESPONSABLE (AUTORÍA) CORREGIDA ---
 if (!editandoId) {
   // Solo si es NUEVO, guardamos quién lo registra inicialmente
-  datosFinales.responsable = form.responsable || usuarioLogueado?.nombre || "Sin Nombre";
+  // BRUNELA y MERY se registran como GENERAL en la tabla general
+  const nombreUsuario = usuarioLogueado?.nombre || "";
+  const esGeneralUsuario = nombreUsuario.toUpperCase() === "BRUNELA" || nombreUsuario.toUpperCase() === "MERY";
+  datosFinales.responsable = esGeneralUsuario ? "GENERAL" : (form.responsable || nombreUsuario || "Sin Nombre");
   datosFinales.rol_responsable = usuarioLogueado?.rol || "vendedor";
   datosFinales.fecha = new Date().toLocaleDateString('es-PE');
   datosFinales.hora = new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: true });
