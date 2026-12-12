@@ -599,6 +599,16 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
               <table className={styles.table}>
                 <thead>
                   <tr>
+                    <th className={styles.colNro}>N°</th>
+                    <th className={styles.colFecha}>FECHA</th>
+                    <th className={styles.colOrder}>ORDER</th>
+                    <th className={styles.colSerie}>NÚMERO DE SERIE</th>
+                    <th className={styles.colItem}>ITEM</th>
+                    <th className={styles.colCantidad}>CANTIDAD</th>
+                    <th className={styles.colValor}>VALOR</th>
+                    <th className={styles.colTracking}>TRACKING</th>
+                    <th className={styles.colEstatus}>ESTATUS</th>
+                    <th className={styles.colConformidad}>CONFORMIDAD</th>
                     <th>Tracking</th>
                     <th>Almacén</th>
                     <th>Estado</th>
@@ -612,7 +622,17 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
                 <tbody>
                   {importaciones.map((inc) => (
                     <tr key={inc.id}>
-                      <td>{inc.numeroTracking}</td>
+                      <td className={styles.colNro}>{inc.nro || '—'}</td>
+                      <td className={styles.colFecha}>{inc.fecha || '—'}</td>
+                      <td className={styles.colOrder}>{inc.order || '—'}</td>
+                      <td className={styles.colSerie}>{inc.numeroSerie || '—'}</td>
+                      <td className={styles.colItem}>{inc.item || '—'}</td>
+                      <td className={styles.colCantidad}>{inc.cantidad !== undefined ? inc.cantidad : '—'}</td>
+                      <td className={styles.colValor}>{inc.valor !== undefined ? inc.valor : '—'}</td>
+                      <td className={styles.colTracking}>{inc.tracking || '—'}</td>
+                      <td className={styles.colEstatus}>{inc.estatus || '—'}</td>
+                      <td className={styles.colConformidad}>{inc.conformidad || '—'}</td>
+                      <td>{inc.numeroTracking || '—'}</td>
                       <td>{inc.almacen}</td>
                       <td>
                         <span

@@ -447,6 +447,17 @@
   text-align: center;
 }
 
+.colNro { width: 40px; text-align: center; font-size: 0.75rem; white-space: nowrap; }
+.colFecha { width: 90px; text-align: center; font-size: 0.75rem; white-space: nowrap; }
+.colOrder { width: 100px; text-align: center; font-size: 0.75rem; white-space: nowrap; }
+.colSerie { width: 100px; text-align: center; font-size: 0.75rem; white-space: nowrap; }
+.colItem { width: 120px; text-align: center; font-size: 0.75rem; white-space: nowrap; }
+.colCantidad { width: 70px; text-align: center; font-size: 0.75rem; white-space: nowrap; }
+.colValor { width: 80px; text-align: center; font-size: 0.75rem; white-space: nowrap; }
+.colTracking { width: 120px; text-align: center; font-size: 0.75rem; white-space: nowrap; }
+.colEstatus { width: 100px; text-align: center; font-size: 0.75rem; white-space: nowrap; }
+.colConformidad { width: 100px; text-align: center; font-size: 0.75rem; white-space: nowrap; }
+
 .btnEditarRow {
   display: inline-flex;
   align-items: center;
