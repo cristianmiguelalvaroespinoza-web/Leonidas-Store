@@ -202,6 +202,8 @@
 
 .tableWrapper {
   overflow-x: auto;
+  overflow-y: auto;
+  max-height: 600px;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
@@ -234,6 +236,33 @@
 
 .table tr:hover {
   background: rgba(255, 255, 255, 0.03);
+}
+
+/* Historial con aspecto de plantilla blanca y casillas como Excel */
+.historialSection .tableWrapper {
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 500px;
+}
+
+.historialSection .table {
+  background: #ffffff !important;
+}
+
+.historialSection .table th {
+  background: #ffffff !important;
+  color: #111827 !important;
+  border: 1px solid #d1d5db !important;
+}
+
+.historialSection .table td {
+  background: #ffffff !important;
+  color: #111827 !important;
+  border: 1px solid #d1d5db !important;
+}
+
+.historialSection .table tr:hover {
+  background: #f3f4f6 !important;
 }
 
 /* Vista previa con aspecto de plantilla blanca y casillas como Excel */

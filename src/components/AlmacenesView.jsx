@@ -37,6 +37,8 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
   const [filaSeleccionada, setFilaSeleccionada] = useState(null);
   const [editandoId, setEditandoId] = useState(null);
   const [editData, setEditData] = useState({});
+  const [celdaEditando, setCeldaEditando] = useState(null);
+  const [valorInput, setValorInput] = useState('');
 
   const ALIASES = {
     tracking: ['tracking', 'n° tracking', 'numero tracking', 'número de tracking', 'n tracking', 'ntracking', 'cod tracking', 'cod_tracking'],
@@ -90,7 +92,7 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
   useEffect(() => {
     const q = query(
       collection(db, 'ingresos_almacen'),
-      orderBy('fechaRegistro', 'desc')
+      orderBy('fechaRegistro', 'asc')
     );
     const unsub = onSnapshot(q, (snap) => {
       setImportaciones(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
@@ -322,6 +324,7 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
   const handleEditClick = (inc) => {
     setEditandoId(inc.id);
     // Cargar todos los campos del Excel original si existen, además de los básicos
+    // Los nombres de clave coinciden con los encabezados del Excel (ej: "N°", "FECHA", "ORDER", etc.)
     setEditData({
       numeroTracking: inc.numeroTracking || '',
       almacen: inc.almacen || '',
@@ -329,22 +332,37 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
       costoTotal: inc.costoTotal || 0,
       observaciones: inc.observaciones || '',
       // Campos originales del Excel para poder editarlos y guardarlos
-      nro: inc.nro || '',
-      fecha: inc.fecha || '',
-      order: inc.order || '',
-      numeroSerie: inc.numeroSerie || '',
-      item: inc.item || '',
-      cantidad: inc.cantidad || 1,
-      valor: inc.valor || 0,
-      tracking: inc.tracking || '',
-      estatus: inc.estatus || '',
-      conformidad: inc.conformidad || '',
+      // Usamos los nombres exactos de las columnas del Excel
+      nro: inc['N°'] || inc.nro || '',
+      fecha: inc['FECHA'] || inc.fecha || '',
+      order: inc['ORDER'] || inc.order || '',
+      numeroSerie: inc['NÚMERO DE SERIE'] || inc.numeroSerie || '',
+      item: inc['ITEM'] || inc.item || '',
+      cantidad: inc['CANTIDAD'] !== undefined ? inc['CANTIDAD'] : (inc.cantidad || 1),
+      valor: inc['VALOR'] !== undefined ? inc['VALOR'] : (inc.valor || 0),
+      tracking: inc['TRACKING'] || inc.tracking || '',
+      estatus: inc['ESTATUS'] || inc.estatus || '',
+      conformidad: inc['CONFORMIDAD'] || inc.conformidad || '',
     });
   };
 
   const handleCancelEdit = () => {
     setEditandoId(null);
     setEditData({});
+  };
+
+  const guardarEdicionCelda = async () => {
+    if (!celdaEditando) return;
+    try {
+      await updateDoc(doc(db, 'ingresos_almacen', celdaEditando.id), {
+        [celdaEditando.campoFirestore]: valorInput,
+      });
+      setCeldaEditando(null);
+      setValorInput('');
+    } catch (error) {
+      console.error('Error al editar celda:', error);
+      alert('❌ No se pudo actualizar la celda: ' + error.message);
+    }
   };
 
   const handleSaveEdit = async () => {
@@ -361,24 +379,21 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
       // Buscar el ingreso actual para conservar los datos originales del Excel si existen
       const incActual = importaciones.find((i) => i.id === editandoId);
       if (incActual) {
-        // Conservar datosExcelOriginales y columnasExcel si ya existen
-        if (incActual.datosExcelOriginales) {
-          data.datosExcelOriginales = incActual.datosExcelOriginales;
-        }
+        // Conservar columnasExcel si ya existe
         if (incActual.columnasExcel) {
           data.columnasExcel = incActual.columnasExcel;
         }
-        // También incluir campos originales del Excel si vienen en editData
-        if (editData.nro && editData.nro !== '') data.nro = editData.nro;
-        if (editData.fecha && editData.fecha !== '') data.fecha = editData.fecha;
-        if (editData.order && editData.order !== '') data.order = editData.order;
-        if (editData.numeroSerie && editData.numeroSerie !== '') data.numeroSerie = editData.numeroSerie;
-        if (editData.item && editData.item !== '') data.item = editData.item;
-        if (editData.cantidad && editData.cantidad !== '') data.cantidad = Number(editData.cantidad) || 1;
-        if (editData.valor && editData.valor !== '') data.valor = Number(editData.valor) || 0;
-        if (editData.tracking && editData.tracking !== '') data.tracking = editData.tracking;
-        if (editData.estatus && editData.estatus !== '') data.estatus = editData.estatus;
-        if (editData.conformidad && editData.conformidad !== '') data.conformidad = editData.conformidad;
+        // Guardar campos originales del Excel con los nombres exactos de columna del Excel
+        if (editData.nro && editData.nro !== '') data['N°'] = editData.nro;
+        if (editData.fecha && editData.fecha !== '') data['FECHA'] = editData.fecha;
+        if (editData.order && editData.order !== '') data['ORDER'] = editData.order;
+        if (editData.numeroSerie && editData.numeroSerie !== '') data['NÚMERO DE SERIE'] = editData.numeroSerie;
+        if (editData.item && editData.item !== '') data['ITEM'] = editData.item;
+        if (editData.cantidad !== undefined && editData.cantidad !== '') data['CANTIDAD'] = Number(editData.cantidad) || 1;
+        if (editData.valor !== undefined && editData.valor !== '') data['VALOR'] = Number(editData.valor) || 0;
+        if (editData.tracking && editData.tracking !== '') data['TRACKING'] = editData.tracking;
+        if (editData.estatus && editData.estatus !== '') data['ESTATUS'] = editData.estatus;
+        if (editData.conformidad && editData.conformidad !== '') data['CONFORMIDAD'] = editData.conformidad;
       }
       await updateDoc(doc(db, 'ingresos_almacen', editandoId), data);
       alert('✅ Ingreso actualizado correctamente.');
@@ -609,68 +624,301 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
                     <th className={styles.colTracking}>TRACKING</th>
                     <th className={styles.colEstatus}>ESTATUS</th>
                     <th className={styles.colConformidad}>CONFORMIDAD</th>
-                    <th>Tracking</th>
                     <th>Almacén</th>
-                    <th>Estado</th>
                     <th>Costo total</th>
-                    <th>Fecha registro</th>
-                    <th>Responsable</th>
-                    <th>Archivo</th>
-                    <th className={styles.accionesCol}>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
                   {importaciones.map((inc) => (
                     <tr key={inc.id}>
-                      <td className={styles.colNro}>{inc.nro || '—'}</td>
-                      <td className={styles.colFecha}>{inc.fecha || '—'}</td>
-                      <td className={styles.colOrder}>{inc.order || '—'}</td>
-                      <td className={styles.colSerie}>{inc.numeroSerie || '—'}</td>
-                      <td className={styles.colItem}>{inc.item || '—'}</td>
-                      <td className={styles.colCantidad}>{inc.cantidad !== undefined ? inc.cantidad : '—'}</td>
-                      <td className={styles.colValor}>{inc.valor !== undefined ? inc.valor : '—'}</td>
-                      <td className={styles.colTracking}>{inc.tracking || '—'}</td>
-                      <td className={styles.colEstatus}>{inc.estatus || '—'}</td>
-                      <td className={styles.colConformidad}>{inc.conformidad || '—'}</td>
-                      <td>{inc.numeroTracking || '—'}</td>
-                      <td>{inc.almacen}</td>
-                      <td>
-                        <span
-                          className={styles.estadoBadge}
-                          style={{ background: `${obtenerColorEstado(inc.estado)}22`, color: obtenerColorEstado(inc.estado) }}
-                        >
-                          {etiquetaEstado(inc.estado)}
-                        </span>
+                      <td
+                        className={styles.colNro}
+                        onClick={() => {
+                          setCeldaEditando({ id: inc.id, campo: 'N°', campoFirestore: 'N°' });
+                          setValorInput(String(inc['N°'] || inc.nro || ''));
+                        }}
+                      >
+                        {celdaEditando?.id === inc.id && celdaEditando?.campo === 'N°' ? (
+                          <input
+                            style={{ width: '100%', padding: '4px', boxSizing: 'border-box', fontSize: '14px' }}
+                            value={valorInput}
+                            onChange={(e) => setValorInput(e.target.value)}
+                            onBlur={guardarEdicionCelda}
+                            onKeyDown={(e) => e.key === 'Enter' && guardarEdicionCelda()}
+                            autoFocus
+                          />
+                        ) : (
+                          inc['N°'] || inc.nro || '—'
+                        )}
                       </td>
-                      <td>S/ {Number(inc.costoTotal || 0).toFixed(2)}</td>
-                      <td>{inc.fechaRegistro?.toDate?.()?.toLocaleDateString?.() || inc.fechaRegistro || '—'}</td>
-                      <td>{inc.responsable || '—'}</td>
-                      <td>{inc.archivoOrigen || '—'}</td>
-                      <td className={styles.accionesCol}>
-                        <button
-                          className={styles.btnEditarRow}
-                          onClick={() => handleEditClick(inc)}
-                          title="Editar datos"
-                          disabled={editandoId !== null && editandoId !== inc.id}
-                        >
-                          {editandoId === inc.id ? (
-                            <>
-                              <Save size={14} /> Guardar
-                            </>
-                          ) : (
-                            <>
-                              <Edit size={14} /> Editar
-                            </>
-                          )}
-                        </button>
-                        {editandoId === inc.id && (
-                          <button
-                            className={styles.btnCancelarRow}
-                            onClick={handleCancelEdit}
-                            title="Cancelar edición"
-                          >
-                            <X size={14} />
-                          </button>
+                      <td
+                        className={styles.colFecha}
+                        onClick={() => {
+                          setCeldaEditando({ id: inc.id, campo: 'FECHA', campoFirestore: 'FECHA' });
+                          setValorInput(String(inc['FECHA'] || inc.fecha || ''));
+                        }}
+                      >
+                        {celdaEditando?.id === inc.id && celdaEditando?.campo === 'FECHA' ? (
+                          <input
+                            style={{ width: '100%', padding: '4px', boxSizing: 'border-box', fontSize: '14px' }}
+                            value={valorInput}
+                            onChange={(e) => setValorInput(e.target.value)}
+                            onBlur={guardarEdicionCelda}
+                            onKeyDown={(e) => e.key === 'Enter' && guardarEdicionCelda()}
+                            autoFocus
+                          />
+                        ) : (
+                          inc['FECHA'] || inc.fecha || '—'
+                        )}
+                      </td>
+                      <td
+                        className={styles.colOrder}
+                        onClick={() => {
+                          setCeldaEditando({ id: inc.id, campo: 'ORDER', campoFirestore: 'ORDER' });
+                          setValorInput(String(inc['ORDER'] || inc.order || ''));
+                        }}
+                      >
+                        {celdaEditando?.id === inc.id && celdaEditando?.campo === 'ORDER' ? (
+                          <input
+                            style={{ width: '100%', padding: '4px', boxSizing: 'border-box', fontSize: '14px' }}
+                            value={valorInput}
+                            onChange={(e) => setValorInput(e.target.value)}
+                            onBlur={guardarEdicionCelda}
+                            onKeyDown={(e) => e.key === 'Enter' && guardarEdicionCelda()}
+                            autoFocus
+                          />
+                        ) : (
+                          inc['ORDER'] || inc.order || '—'
+                        )}
+                      </td>
+                      <td
+                        className={styles.colSerie}
+                        onClick={() => {
+                          setCeldaEditando({
+                            id: inc.id,
+                            campo: 'NÚMERO DE SERIE',
+                            campoFirestore: 'NÚMERO DE SERIE',
+                          });
+                          setValorInput(String(inc['NÚMERO DE SERIE'] || inc.numeroSerie || ''));
+                        }}
+                      >
+                        {celdaEditando?.id === inc.id && celdaEditando?.campo === 'NÚMERO DE SERIE' ? (
+                          <input
+                            style={{ width: '100%', padding: '4px', boxSizing: 'border-box', fontSize: '14px' }}
+                            value={valorInput}
+                            onChange={(e) => setValorInput(e.target.value)}
+                            onBlur={guardarEdicionCelda}
+                            onKeyDown={(e) => e.key === 'Enter' && guardarEdicionCelda()}
+                            autoFocus
+                          />
+                        ) : (
+                          inc['NÚMERO DE SERIE'] || inc.numeroSerie || '—'
+                        )}
+                      </td>
+                      <td
+                        className={styles.colItem}
+                        onClick={() => {
+                          setCeldaEditando({ id: inc.id, campo: 'ITEM', campoFirestore: 'ITEM' });
+                          setValorInput(String(inc['ITEM'] || inc.item || ''));
+                        }}
+                      >
+                        {celdaEditando?.id === inc.id && celdaEditando?.campo === 'ITEM' ? (
+                          <input
+                            style={{ width: '100%', padding: '4px', boxSizing: 'border-box', fontSize: '14px' }}
+                            value={valorInput}
+                            onChange={(e) => setValorInput(e.target.value)}
+                            onBlur={guardarEdicionCelda}
+                            onKeyDown={(e) => e.key === 'Enter' && guardarEdicionCelda()}
+                            autoFocus
+                          />
+                        ) : (
+                          inc['ITEM'] || inc.item || '—'
+                        )}
+                      </td>
+                      <td
+                        className={styles.colCantidad}
+                        onClick={() => {
+                          setCeldaEditando({
+                            id: inc.id,
+                            campo: 'CANTIDAD',
+                            campoFirestore: 'CANTIDAD',
+                          });
+                          setValorInput(
+                            String(
+                              inc['CANTIDAD'] !== undefined
+                                ? inc['CANTIDAD']
+                                : inc.cantidad !== undefined
+                                ? inc.cantidad
+                                : ''
+                            )
+                          );
+                        }}
+                      >
+                        {celdaEditando?.id === inc.id && celdaEditando?.campo === 'CANTIDAD' ? (
+                          <input
+                            style={{ width: '100%', padding: '4px', boxSizing: 'border-box', fontSize: '14px' }}
+                            value={valorInput}
+                            onChange={(e) => setValorInput(e.target.value)}
+                            onBlur={guardarEdicionCelda}
+                            onKeyDown={(e) => e.key === 'Enter' && guardarEdicionCelda()}
+                            autoFocus
+                          />
+                        ) : (
+                          inc['CANTIDAD'] !== undefined
+                            ? inc['CANTIDAD']
+                            : inc.cantidad !== undefined
+                            ? inc.cantidad
+                            : '—'
+                        )}
+                      </td>
+                      <td
+                        className={styles.colValor}
+                        onClick={() => {
+                          setCeldaEditando({ id: inc.id, campo: 'VALOR', campoFirestore: 'VALOR' });
+                          setValorInput(
+                            String(
+                              inc['VALOR'] !== undefined
+                                ? inc['VALOR']
+                                : inc.valor !== undefined
+                                ? inc.valor
+                                : ''
+                            )
+                          );
+                        }}
+                      >
+                        {celdaEditando?.id === inc.id && celdaEditando?.campo === 'VALOR' ? (
+                          <input
+                            style={{ width: '100%', padding: '4px', boxSizing: 'border-box', fontSize: '14px' }}
+                            value={valorInput}
+                            onChange={(e) => setValorInput(e.target.value)}
+                            onBlur={guardarEdicionCelda}
+                            onKeyDown={(e) => e.key === 'Enter' && guardarEdicionCelda()}
+                            autoFocus
+                          />
+                        ) : (
+                          inc['VALOR'] !== undefined
+                            ? inc['VALOR']
+                            : inc.valor !== undefined
+                            ? inc.valor
+                            : '—'
+                        )}
+                      </td>
+                      <td
+                        className={styles.colTracking}
+                        onClick={() => {
+                          setCeldaEditando({
+                            id: inc.id,
+                            campo: 'TRACKING',
+                            campoFirestore: 'TRACKING',
+                          });
+                          setValorInput(String(inc['TRACKING'] || inc.tracking || ''));
+                        }}
+                      >
+                        {celdaEditando?.id === inc.id && celdaEditando?.campo === 'TRACKING' ? (
+                          <input
+                            style={{ width: '100%', padding: '4px', boxSizing: 'border-box', fontSize: '14px' }}
+                            value={valorInput}
+                            onChange={(e) => setValorInput(e.target.value)}
+                            onBlur={guardarEdicionCelda}
+                            onKeyDown={(e) => e.key === 'Enter' && guardarEdicionCelda()}
+                            autoFocus
+                          />
+                        ) : (
+                          inc['TRACKING'] || inc.tracking || '—'
+                        )}
+                      </td>
+                      <td
+                        className={styles.colEstatus}
+                        onClick={() => {
+                          setCeldaEditando({
+                            id: inc.id,
+                            campo: 'ESTATUS',
+                            campoFirestore: 'ESTATUS',
+                          });
+                          setValorInput(String(inc['ESTATUS'] || inc.estatus || ''));
+                        }}
+                      >
+                        {celdaEditando?.id === inc.id && celdaEditando?.campo === 'ESTATUS' ? (
+                          <input
+                            style={{ width: '100%', padding: '4px', boxSizing: 'border-box', fontSize: '14px' }}
+                            value={valorInput}
+                            onChange={(e) => setValorInput(e.target.value)}
+                            onBlur={guardarEdicionCelda}
+                            onKeyDown={(e) => e.key === 'Enter' && guardarEdicionCelda()}
+                            autoFocus
+                          />
+                        ) : (
+                          inc['ESTATUS'] || inc.estatus || '—'
+                        )}
+                      </td>
+                      <td
+                        className={styles.colConformidad}
+                        onClick={() => {
+                          setCeldaEditando({
+                            id: inc.id,
+                            campo: 'CONFORMIDAD',
+                            campoFirestore: 'CONFORMIDAD',
+                          });
+                          setValorInput(String(inc['CONFORMIDAD'] || inc.conformidad || ''));
+                        }}
+                      >
+                        {celdaEditando?.id === inc.id && celdaEditando?.campo === 'CONFORMIDAD' ? (
+                          <input
+                            style={{ width: '100%', padding: '4px', boxSizing: 'border-box', fontSize: '14px' }}
+                            value={valorInput}
+                            onChange={(e) => setValorInput(e.target.value)}
+                            onBlur={guardarEdicionCelda}
+                            onKeyDown={(e) => e.key === 'Enter' && guardarEdicionCelda()}
+                            autoFocus
+                          />
+                        ) : (
+                          inc['CONFORMIDAD'] || inc.conformidad || '—'
+                        )}
+                      </td>
+                      <td
+                        onClick={() => {
+                          setCeldaEditando({
+                            id: inc.id,
+                            campo: 'almacen',
+                            campoFirestore: 'almacen',
+                          });
+                          setValorInput(String(inc.almacen || ''));
+                        }}
+                      >
+                        {celdaEditando?.id === inc.id && celdaEditando?.campo === 'almacen' ? (
+                          <input
+                            style={{ width: '100%', padding: '4px', boxSizing: 'border-box', fontSize: '14px' }}
+                            value={valorInput}
+                            onChange={(e) => setValorInput(e.target.value)}
+                            onBlur={guardarEdicionCelda}
+                            onKeyDown={(e) => e.key === 'Enter' && guardarEdicionCelda()}
+                            autoFocus
+                          />
+                        ) : (
+                          inc.almacen
+                        )}
+                      </td>
+                      <td
+                        onClick={() => {
+                          setCeldaEditando({
+                            id: inc.id,
+                            campo: 'costoTotal',
+                            campoFirestore: 'costoTotal',
+                          });
+                          setValorInput(String(inc.costoTotal || 0));
+                        }}
+                      >
+                        {celdaEditando?.id === inc.id && celdaEditando?.campo === 'costoTotal' ? (
+                          <input
+                            style={{ width: '100%', padding: '4px', boxSizing: 'border-box', fontSize: '14px' }}
+                            value={valorInput}
+                            onChange={(e) => setValorInput(e.target.value)}
+                            onBlur={guardarEdicionCelda}
+                            onKeyDown={(e) => e.key === 'Enter' && guardarEdicionCelda()}
+                            autoFocus
+                          />
+                        ) : (
+                          `S/ ${Number(inc.costoTotal || 0).toFixed(2)}`
                         )}
                       </td>
                     </tr>
