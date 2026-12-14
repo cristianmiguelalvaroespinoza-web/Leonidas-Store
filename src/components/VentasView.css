@@ -10,27 +10,48 @@
 
 .section-header {
   display: flex;
-  justify-content: space-between; /* Título a la izquierda, controles a la derecha */
-  align-items: center;
+  flex-direction: column;
+  gap: 12px;
   padding: 20px;
   background: #0f1116;
   border-bottom: 1px solid #2d333b;
-  flex-wrap: wrap; /* Para que en pantallas chicas no se rompa */
-  gap: 15px;
-  margin-bottom: 20px; /* AÑADIDO: Espacio extra debajo de la cabecera principal */
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.header-title-ventas {
+  flex: 0 0 auto;
+}
+
+.header-title-ventas h2 {
+  color: #fff;
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
 }
 
 .header-controls-ventas {
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.header-top-group,
+.header-bottom-group {
+  display: flex;
   align-items: center;
-  gap: 12px; /* Espacio uniforme entre Botón, Calendario y Buscador */
-  /* FIX buscador de SALIDAS: al añadir el selector de MODELO hay más filtros en la
-     cabecera. Sin wrap, todo queda en una sola línea y el BUSCADOR (que va al final)
-     se desborda hacia la derecha y "casi no se ve". Con wrap baja a la siguiente
-     línea y se muestra completo; min-width:0 permite que el contenedor se encoja
-     dentro del .section-header para que el wrap se active. */
+  gap: 12px;
   flex-wrap: wrap;
-  min-width: 0;
+}
+
+.header-top-group {
+  justify-content: flex-start;
+}
+
+.header-bottom-group {
+  justify-content: flex-start;
 }
 
 .report-btn-wa {

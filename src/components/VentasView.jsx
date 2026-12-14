@@ -527,66 +527,72 @@ const VentasView = ({
   return (
     <div className="ventas-view-container fade-in">
       <div className="section-header">
-        <h2 style={{ color: '#fff', margin: 0 }}>💼 GESTIÓN DE VENTAS</h2>
+        <div className="header-title-ventas">
+          <h2 style={{ color: '#fff', margin: 0 }}>💼 GESTIÓN DE VENTAS</h2>
+        </div>
         <div className="header-controls-ventas mobile-stack">
-          <button className="btn-ver-todo-ventas" onClick={limpiarFiltros}>
-            <RotateCcw size={16} /> Ver Todo
-          </button>
-
-          {/* --- FILTROS MOVIDOS DESDE ALMACENTABLA --- */}
-          <select 
-            value={filtroVendedor}
-            onChange={(e) => setFiltroVendedor(e.target.value)}
-            className="select-filtro-ventas"
-          >
-            <option value="TODOS">👤 Todos los Usuarios</option>
-            <option value="CRISTOFER">Cristofer</option>
-            <option value="DAVID">David</option>
-            <option value="YAEL">Yael</option>
-            <option value="RAY">🏪 Tienda Principal</option>
-            <option value="JEFE">🏢 General</option>
-            <option value="PERSONAL ADMINISTRADOR">Administrador</option>
-          </select>
-
-          <button 
-            onClick={descargarExcelVentas}
-            className="btn-excel-download" 
-          >
-            <FileDown size={16} /> Descargar ({ventasOrdenadas.length})
-          </button>
-          <input
-            type="date"
-            value={filtroFecha}
-            onChange={(e) => setFiltroFecha(e.target.value)}
-            className="input-calendar-ventas"
-          />
-          <div className="search-box-ventas">
-            {busquedaVentas === "" && (
-              <Search size={18} className="search-icon" />
-            )}
-            <input
-              type="text"
-              placeholder="Buscar laptop..."
-              value={busquedaVentas}
-              onChange={(e) => setBusquedaVentas(e.target.value)}
-              className={`input-busqueda-ventas ${busquedaVentas === "" ? "con-lupa" : "sin-lupa"}`}
-            />
-            <button 
-              onClick={() => iniciarEscaneo(setBusquedaVentas)} 
-              title="Escanear código de barras o QR"
-              style={{
-                position: 'absolute',
-                right: '10px',
-                background: 'transparent',
-                border: 'none',
-                color: '#8b949e',
-                cursor: 'pointer',
-                padding: 0,
-                display: 'flex'
-              }}
-            >
-              <QrCode size={18} />
+          <div className="header-top-group">
+            <button className="btn-ver-todo-ventas" onClick={limpiarFiltros}>
+              <RotateCcw size={16} /> Ver Todo
             </button>
+
+            {/* --- FILTROS MOVIDOS DESDE ALMACENTABLA --- */}
+            <select 
+              value={filtroVendedor}
+              onChange={(e) => setFiltroVendedor(e.target.value)}
+              className="select-filtro-ventas"
+            >
+              <option value="TODOS">👤 Todos los Usuarios</option>
+              <option value="CRISTOFER">Cristofer</option>
+              <option value="DAVID">David</option>
+              <option value="YAEL">Yael</option>
+              <option value="RAY">🏪 Tienda Principal</option>
+              <option value="JEFE">🏢 General</option>
+              <option value="PERSONAL ADMINISTRADOR">Administrador</option>
+            </select>
+          </div>
+
+          <div className="header-bottom-group">
+            <button 
+              onClick={descargarExcelVentas}
+              className="btn-excel-download" 
+            >
+              <FileDown size={16} /> Descargar ({ventasOrdenadas.length})
+            </button>
+            <input
+              type="date"
+              value={filtroFecha}
+              onChange={(e) => setFiltroFecha(e.target.value)}
+              className="input-calendar-ventas"
+            />
+            <div className="search-box-ventas">
+              {busquedaVentas === "" && (
+                <Search size={18} className="search-icon" />
+              )}
+              <input
+                type="text"
+                placeholder="Buscar laptop..."
+                value={busquedaVentas}
+                onChange={(e) => setBusquedaVentas(e.target.value)}
+                className={`input-busqueda-ventas ${busquedaVentas === "" ? "con-lupa" : "sin-lupa"}`}
+              />
+              <button 
+                onClick={() => iniciarEscaneo(setBusquedaVentas)} 
+                title="Escanear código de barras o QR"
+                style={{
+                  position: 'absolute',
+                  right: '10px',
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#8b949e',
+                  cursor: 'pointer',
+                  padding: 0,
+                  display: 'flex'
+                }}
+              >
+                <QrCode size={18} />
+              </button>
+            </div>
           </div>
         </div>
       </div>
