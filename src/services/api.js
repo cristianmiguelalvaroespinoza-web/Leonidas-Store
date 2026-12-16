@@ -250,3 +250,36 @@ export const suscribirseAInventario = (callback) => {
     console.error("Error en suscripción de Firebase:", error);
   });
 };
+
+// Limpia el campo 'lote' (TRACKING) de TODOS los registros del inventario
+// sin borrar los registros. Útil para resetear el campo en masa.
+export const limpiarLoteTodos = async () => {
+  const q = query(collection(db, "inventario"));
+  const snapshot = await getDocs(q);
+
+  if (snapshot.empty) {
+    return { limpiados: 0 };
+  }
+
+  const TAMANO_LOTE = 400;
+  const docs = snapshot.docs;
+  let limpiados = 0;
+
+  for (let i = 0; i < docs.length; i += TAMANO_LOTE) {
+    const batch = writeBatch(db);
+    const loteDocs = docs.slice(i, i + TAMANO_LOTE);
+
+    for (const docSnap of loteDocs) {
+      // Solo actualizar si el campo lote tiene un valor (no vacío)
+      const data = docSnap.data();
+      if (data.lote && String(data.lote).trim() !== '') {
+        batch.update(doc(db, "inventario", docSnap.id), { lote: '' });
+        limpiados++;
+      }
+    }
+
+    await batch.commit();
+  }
+
+  return { limpiados };
+};

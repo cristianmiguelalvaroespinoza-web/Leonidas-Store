@@ -641,3 +641,49 @@
     font-size: 0.75rem;
   }
 }
+
+.colaImportacion {
+  margin-top: 16px;
+  text-align: left;
+}
+
+.colaImportacion strong {
+  display: block;
+  margin-bottom: 8px;
+  color: #cbd5e1;
+  font-size: 0.9rem;
+}
+
+.listaCola {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.itemCola {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(30, 41, 59, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  padding: 6px 12px;
+}
+
+.nombreCola {
+  color: #e2e8f0;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.nombreCola.activo {
+  color: #34d399;
+  font-weight: 600;
+}
+
+.nombreCola:hover {
+  color: #3b82f6;
+}

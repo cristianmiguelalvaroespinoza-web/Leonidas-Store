@@ -277,6 +277,7 @@ const toggleModelo = (clave) => {
   const [nuevoUsuarioMasivo, setNuevoUsuarioMasivo] = useState(""); // Nuevo responsable (opcional)
   const [ubicacionMasiva, setUbicacionMasiva] = useState(""); // Ubicación: GENERAL ('Jefe') o TIENDA PRINCIPAL ('Ray')
   const [aplicandoMasivo, setAplicandoMasivo] = useState(false);
+
   // --- ✏️ CAMPOS EDITABLES EN MASA (solo se aplican los que tengan valor) ---
   const CAMPOS_MASIVOS_INICIAL = {
     estado: '', marca: '', modelo: '', procesador: '', generacion: '',
@@ -1076,6 +1077,7 @@ const toggleModelo = (clave) => {
       setAplicandoMasivo(false);
     }
   };
+
   const esVendedor = usuarioLogueado?.rol === 'vendedor';
   const esAdmin2 = usuarioLogueado?.rol === 'admin_2' || usuarioLogueado?.rol === 'super_admin'; 
   // 📊 Las stats del MÓDULO DE STOCK se calculan más abajo, sobre `laptopsPorAmbito`,
@@ -1788,40 +1790,8 @@ const toggleModelo = (clave) => {
                 <option value="PERSONAL ADMINISTRADOR">ADMINISTRADOR</option>
             </select>
 
-            {/* --- 📦 SELECTOR DE LOTE (MISMO ESTILO QUE EL DE VENDEDOR) --- */}
-            <select 
-                value={filtroLote}
-                onChange={(e) => setFiltroLote(e.target.value)}
-                title="Filtrar equipos por número de lote (solo máquinas con lote)"
-                style={{
-    backgroundColor: '#1e293b',
-    color: '#ffffff',
-    border: filtroLote !== 'TODOS' ? '1px solid #00ff7f' : '1px solid #334155',
-    borderRadius: '8px',
-    padding: '0 35px 0 12px',
-    fontSize: '13px',
-    cursor: 'pointer',
-    outline: 'none',
-    height: '40px',
-    width: '220px',
-    appearance: 'none',
-    WebkitAppearance: 'none',
-    MozAppearance: 'none',
-    backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e")`,
-    backgroundRepeat: 'no-repeat',
-    backgroundPosition: 'right 12px center',
-    backgroundSize: '16px',
-    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-    display: 'inline-block',
-    visibility: 'visible'
-  }}
-            >
-                <option value="TODOS">📦 TODOS LOS LOTES</option>
-                {lotesDisponibles.map(lote => (
-                  <option key={lote} value={lote}>📦 {lote}</option>
-                ))}
-            </select>
-        </div>
+
+
 
         <div className={`${styles.reportesControls} mobile-stack`} style={{alignItems: 'center'}}>
           <div style={{display: 'flex', alignItems: 'center', flex: 1}}>
@@ -2013,26 +1983,29 @@ const toggleModelo = (clave) => {
 
         {/* BOTÓN DE EDICIÓN MASIVA (junto al filtro de fechas) */}
         {!esVendedor && (
-          <button
-            onClick={alternarModoEdicion}
-            title="Seleccionar varios equipos y reasignarlos en lote"
-            style={{
-              height: '40px',
-              padding: '0 15px',
-              borderRadius: '8px',
-              border: modoEdicion ? '1px solid #ef4444' : '1px solid #f59e0b',
-              backgroundColor: modoEdicion ? '#ef4444' : 'rgba(245, 158, 11, 0.15)',
-              color: modoEdicion ? '#fff' : '#f59e0b',
-              fontWeight: 'bold',
-              fontSize: '13px',
-              cursor: 'pointer',
-              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            {modoEdicion ? '✖️ Cancelar Edición' : '✏️ Edición Masiva'}
-          </button>
-        )}
+          <>
+            <button
+              onClick={alternarModoEdicion}
+              title="Seleccionar varios equipos y reasignarlos en lote"
+              style={{
+                height: '40px',
+                padding: '0 15px',
+                borderRadius: '8px',
+                border: modoEdicion ? '1px solid #ef4444' : '1px solid #f59e0b',
+                backgroundColor: modoEdicion ? '#ef4444' : 'rgba(245, 158, 11, 0.15)',
+                color: modoEdicion ? '#fff' : '#f59e0b',
+                fontWeight: 'bold',
+                fontSize: '13px',
+                cursor: 'pointer',
+                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {modoEdicion ? '✖️ Cancelar Edición' : '✏️ Edición Masiva'}
+            </button>
+
+
+        </>)}
       </div>
       </div>
 
@@ -2305,6 +2278,7 @@ const toggleModelo = (clave) => {
           )}
         </div>
       )}
+      </div>
       <div
         ref={refScrollArriba}
         onScroll={sincronizarScrollDesdeArriba}
@@ -2337,7 +2311,7 @@ const toggleModelo = (clave) => {
               <th style={{ ...estiloCelda, textAlign: 'left', color: '#94a3b8', fontWeight: '600' }}>CARACTERÍSTICAS</th>
               <th style={{ ...estiloCelda, textAlign: 'center', color: '#94a3b8', fontWeight: '600' }}>N/STOCK</th>
               <th style={{ ...estiloCelda, textAlign: 'center', color: '#94a3b8', fontWeight: '600', fontSize: '11px', whiteSpace: 'nowrap' }}>N/PEDIDO</th>
-              <th style={{ ...estiloCelda, textAlign: 'center', color: '#00ff7f', fontWeight: '600', fontSize: '11px', whiteSpace: 'nowrap' }}>📦 N/LOTE</th>
+              <th style={{ ...estiloCelda, textAlign: 'center', color: '#00ff7f', fontWeight: '600', fontSize: '11px', whiteSpace: 'nowrap' }}>TRACKING</th>
               {esAdmin2 && <th style={{ ...estiloCelda, color: '#ef4444', fontWeight: '600' }}>COSTO</th>}
               <th style={{ ...estiloCelda, textAlign: 'center', color: '#60a5fa', fontWeight: '600' }}>PRECIO</th>
               {esAdmin2 && <th style={{ ...estiloCelda, color: '#00ff7f', fontWeight: '600' }}>GANANCIA</th>}

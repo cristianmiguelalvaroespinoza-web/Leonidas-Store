@@ -25,20 +25,24 @@ import {
 import styles from './AlmacenesView.module.css';
 
 const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
-  const [archivo, setArchivo] = useState(null);
-  const [nombreArchivo, setNombreArchivo] = useState('');
-  const [filas, setFilas] = useState([]);
-  const [columnasExcel, setColumnasExcel] = useState([]);
-  const [datosCrudos, setDatosCrudos] = useState([]);
-  const [errores, setErrores] = useState({});
+  const [colaImportacion, setColaImportacion] = useState([]);
+  const [vistaPreviaId, setVistaPreviaId] = useState(null);
   const [cargando, setCargando] = useState(false);
   const [importaciones, setImportaciones] = useState([]);
-  const [mostrarVistaPrevia, setMostrarVistaPrevia] = useState(false);
   const [filaSeleccionada, setFilaSeleccionada] = useState(null);
   const [editandoId, setEditandoId] = useState(null);
   const [editData, setEditData] = useState({});
   const [celdaEditando, setCeldaEditando] = useState(null);
   const [valorInput, setValorInput] = useState('');
+
+  const itemActivo = colaImportacion.find((i) => i.id === vistaPreviaId) || null;
+  const filas = itemActivo?.filas || [];
+  const columnasExcel = itemActivo?.columnasExcel || [];
+  const datosCrudos = itemActivo?.datosCrudos || [];
+  const errores = itemActivo?.errores || {};
+  const nombreArchivo = itemActivo?.nombre || '';
+  const archivo = itemActivo?.archivo || null;
+  const mostrarVistaPrevia = vistaPreviaId !== null;
 
   const ALIASES = {
     tracking: ['tracking', 'n° tracking', 'numero tracking', 'número de tracking', 'n tracking', 'ntracking', 'cod tracking', 'cod_tracking'],
@@ -109,24 +113,32 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
     return date.toLocaleDateString('es-PE', { year: 'numeric', month: '2-digit', day: '2-digit' });
   };
 
-  const manejarArchivo = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const ext = file.name.split('.').pop()?.toLowerCase();
-    if (!['xlsx', 'xls', 'csv'].includes(ext)) {
-      alert('❌ Formato no válido. Usa .xlsx, .xls o .csv');
-      return;
-    }
-    setArchivo(file);
-    setNombreArchivo(file.name);
-    setFilas([]);
-    setErrores({});
-    setMostrarVistaPrevia(false);
+  const manejarArchivo = async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
 
-    const reader = new FileReader();
-    reader.onload = (evt) => {
+    const extensionesValidas = ['xlsx', 'xls', 'csv'];
+    const archivosValidos = [];
+    for (const file of files) {
+      const ext = file.name.split('.').pop()?.toLowerCase();
+      if (!extensionesValidas.includes(ext)) {
+        alert(`❌ Formato no válido en "${file.name}". Usa .xlsx, .xls o .csv`);
+        continue;
+      }
+      archivosValidos.push(file);
+    }
+    if (archivosValidos.length === 0) return;
+
+    const nuevosItems = [];
+    for (const file of archivosValidos) {
+      const buffer = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (evt) => resolve(evt.target.result);
+        reader.onerror = () => reject(new Error('Error leyendo archivo'));
+        reader.readAsArrayBuffer(file);
+      });
+
       try {
-        const buffer = evt.target.result;
         const libro = XLSX.read(buffer, { type: 'array' });
         const hoja = libro.Sheets[libro.SheetNames[0]];
         // Leer desde la fila 4 (índice 3) donde están los encabezados reales (N°, FECHA, ORDER, etc.)
@@ -154,17 +166,29 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
           if (e.length > 0) erroresNuevos[i] = e;
         });
 
-        setFilas(normalizadas);
-        setColumnasExcel(encabezados);
-        setDatosCrudos(datosCrudosFiltrados);
-        setErrores(erroresNuevos);
-        setMostrarVistaPrevia(true);
+        const id = Date.now() + Math.random().toString(36).slice(2, 9);
+        nuevosItems.push({
+          id,
+          nombre: file.name,
+          archivo: file,
+          filas: normalizadas,
+          columnasExcel: encabezados,
+          datosCrudos: datosCrudosFiltrados,
+          errores: erroresNuevos,
+        });
       } catch (error) {
         console.error('Error al leer Excel:', error);
-        alert('❌ No se pudo leer el archivo Excel.');
+        alert(`❌ No se pudo leer el archivo "${file.name}".`);
       }
-    };
-    reader.readAsArrayBuffer(file);
+    }
+
+    if (nuevosItems.length > 0) {
+      setColaImportacion((prev) => [...prev, ...nuevosItems]);
+      // Mostrar vista previa del primero agregado si no hay ninguna activa
+      if (vistaPreviaId === null) {
+        setVistaPreviaId(nuevosItems[0].id);
+      }
+    }
   };
 
   const descargarPlantilla = () => {
@@ -226,8 +250,17 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
   };
 
   const importarFilas = async () => {
-    const filasValidas = filas.filter((_, i) => !errores[i]);
-    if (filasValidas.length === 0) {
+    if (colaImportacion.length === 0) {
+      alert('⚠️ No hay archivos en la cola de importación.');
+      return;
+    }
+
+    let totalFilasValidas = 0;
+    colaImportacion.forEach((item) => {
+      totalFilasValidas += item.filas.filter((_, i) => !item.errores[i]).length;
+    });
+
+    if (totalFilasValidas === 0) {
       alert('⚠️ No hay filas válidas para importar. Corrige los errores marcados.');
       return;
     }
@@ -235,48 +268,53 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
     setCargando(true);
     try {
       let importados = 0;
-      let indexGlobal = 0;
-      for (const fila of filasValidas) {
-        const costoTotal = fila.cantidad * fila.precioCosto;
-        // Obtener los datos originales de esta fila desde el estado datosCrudos
-        const datosOriginales = datosCrudos[indexGlobal] || {};
-        await addDoc(collection(db, 'ingresos_almacen'), {
-          numeroTracking: fila.numeroTracking,
-          almacen: fila.almacen,
-          proveedor: fila.proveedor,
-          fechaCompra: fila.fechaCompra,
-          fechaEstimadaLlegada: fila.fechaEstimadaLlegada,
-          fechaLlegadaReal: null,
-          estado: 'PENDIENTE',
-          equipos: [
-            {
-              marca: fila.marca,
-              modelo: fila.modelo,
-              serial: fila.serial,
-              cantidad: fila.cantidad,
-              precioCostoUnitario: fila.precioCosto,
-            },
-          ],
-          costoTotal,
-          responsable: usuarioLogueado?.nombre || 'Sistema',
-          fechaRegistro: serverTimestamp(),
-          archivoOrigen: nombreArchivo,
-          observaciones: fila.observaciones,
-          // Guardar todas las columnas originales del Excel exactamente como aparecen en la vista previa
-          ...datosOriginales,
-          columnasExcel: columnasExcel,
-        });
-        importados++;
-        indexGlobal++;
+      const resumenPorArchivo = [];
+      for (const item of colaImportacion) {
+        const filasValidas = item.filas.filter((_, i) => !item.errores[i]);
+        let indexGlobal = 0;
+        let importadosArchivo = 0;
+        const loteImportacion = item.id; // Identificador único por archivo importado
+        for (const fila of filasValidas) {
+          const costoTotal = fila.cantidad * fila.precioCosto;
+          const datosOriginales = item.datosCrudos[indexGlobal] || {};
+          await addDoc(collection(db, 'ingresos_almacen'), {
+            numeroTracking: fila.numeroTracking,
+            almacen: fila.almacen,
+            proveedor: fila.proveedor,
+            fechaCompra: fila.fechaCompra,
+            fechaEstimadaLlegada: fila.fechaEstimadaLlegada,
+            fechaLlegadaReal: null,
+            estado: 'PENDIENTE',
+            equipos: [
+              {
+                marca: fila.marca,
+                modelo: fila.modelo,
+                serial: fila.serial,
+                cantidad: fila.cantidad,
+                precioCostoUnitario: fila.precioCosto,
+              },
+            ],
+            costoTotal,
+            responsable: usuarioLogueado?.nombre || 'Sistema',
+            fechaRegistro: serverTimestamp(),
+            archivoOrigen: item.nombre,
+            loteImportacion, // Agrupa las filas de un mismo archivo Excel
+            observaciones: fila.observaciones,
+            ...datosOriginales,
+            columnasExcel: item.columnasExcel,
+          });
+          importados++;
+          importadosArchivo++;
+          indexGlobal++;
+        }
+        resumenPorArchivo.push({ nombre: item.nombre, cantidad: importadosArchivo });
       }
-      alert(`✅ Se importaron ${importados} ingreso(s) correctamente.`);
-      setArchivo(null);
-      setNombreArchivo('');
-      setFilas([]);
-      setColumnasExcel([]);
-      setDatosCrudos([]);
-      setErrores({});
-      setMostrarVistaPrevia(false);
+      const mensajeResumen = resumenPorArchivo
+        .map((r) => `• ${r.nombre}: ${r.cantidad} ingreso(s)`)
+        .join('\n');
+      alert(`✅ Importación completada.\n\n${mensajeResumen}\n\nTotal: ${importados} ingreso(s).`);
+      setColaImportacion([]);
+      setVistaPreviaId(null);
       setFilaSeleccionada(null);
     } catch (error) {
       console.error('Error al importar:', error);
@@ -457,40 +495,52 @@ const AlmacenesView = ({ usuarioLogueado, tienePermiso }) => {
         <div className={styles.dropZone} onClick={() => document.getElementById('input-excel').click()}>
           <Plus size={34} />
           <p>
-            <span>Haz clic para seleccionar archivo</span>
+            <span>Haz clic para seleccionar archivo(s)</span>
             <span className={styles.hint}> (.xlsx · .xls · .csv)</span>
           </p>
           <input
             id="input-excel"
             type="file"
             accept=".xlsx,.xls,.csv"
+            multiple
             onChange={manejarArchivo}
             style={{ display: 'none' }}
           />
         </div>
 
-        {archivo && (
-          <div className={styles.archivoInfo}>
-            <span>📄 {nombreArchivo}</span>
-            <button
-              className={styles.btnCancel}
-              onClick={() => {
-                setArchivo(null);
-                setNombreArchivo('');
-                setFilas([]);
-                setColumnasExcel([]);
-                setDatosCrudos([]);
-                setErrores({});
-                setMostrarVistaPrevia(false);
-              }}
-            >
-              Cambiar
-            </button>
+        {colaImportacion.length > 0 && (
+          <div className={styles.colaImportacion}>
+            <strong>Cola de importación:</strong>
+            <ul className={styles.listaCola}>
+              {colaImportacion.map((item) => (
+                <li key={item.id} className={styles.itemCola}>
+                  <span
+                    onClick={() => setVistaPreviaId(item.id)}
+                    className={`${styles.nombreCola} ${vistaPreviaId === item.id ? styles.activo : ''}`}
+                  >
+                    📄 {item.nombre} ({item.filas.length} fila(s))
+                  </span>
+                  <button
+                    className={styles.btnCancel}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const siguiente = colaImportacion.filter((i) => i.id !== item.id);
+                      setColaImportacion(siguiente);
+                      if (vistaPreviaId === item.id) {
+                        setVistaPreviaId(siguiente.length > 0 ? siguiente[0].id : null);
+                      }
+                    }}
+                  >
+                    Quitar
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </section>
 
-      {mostrarVistaPrevia && filas.length > 0 && (
+      {itemActivo && itemActivo.filas.length > 0 && (
         <section className={styles.previewSection}>
           <div className={styles.previewHeader}>
             <h2>Vista previa ({filas.length} fila(s) × {columnasExcel.length} columna(s))</h2>

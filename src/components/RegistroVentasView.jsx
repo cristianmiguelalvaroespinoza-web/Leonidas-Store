@@ -393,13 +393,13 @@ const RegistroVentasView = ({
   // RESTRICCIÓN DE VISIBILIDAD DE PRECIO
   const puedeVerPrecioVenta = usuarioLogueado?.rol === 'super_admin' || usuarioLogueado?.rol === 'administrador_ventas';
 
-  // 📦 LOTES EXISTENTES: alimentan el autocompletado del campo "Lote / N° de Pedido".
-  // Se generan desde los propios equipos registrados, así cualquier lote nuevo aparece solo.
-  const lotesExistentes = useMemo(() => {
+  // 📦 TRACKINGS EXISTENTES: alimentan el autocompletado del campo "TRACKING".
+  // Se generan desde los propios equipos registrados, así cualquier tracking nuevo aparece solo.
+  const trackingsExistentes = useMemo(() => {
     const set = new Set();
     (laptops || []).forEach(l => {
-      const lote = String(l.lote || '').trim().toUpperCase();
-      if (lote) set.add(lote);
+      const tracking = String(l.tracking || '').trim().toUpperCase();
+      if (tracking) set.add(tracking);
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [laptops]);
@@ -447,7 +447,7 @@ const RegistroVentasView = ({
   const hasUserData = () => {
     const fieldsToCheck = [
       'marca', 'modelo', 'precio', 'precio_costo', 'procesador', 'generacion',
-      'ram', 'almacenamiento', 'gpu', 'lote'
+      'ram', 'almacenamiento', 'gpu', 'tracking', 'conformidad', 'estatus', 'fecha'
     ];
 
     for (const field of fieldsToCheck) {
@@ -474,7 +474,10 @@ const RegistroVentasView = ({
       gpu: '', pago: 'EFECTIVO',
       estado: 'STOCK', imagenes: [],
       cantidad: 1,
-      lote: '', // 📦 Lote / N° de Pedido
+      tracking: '', // TRACKING
+      conformidad: '', // CONFORMIDAD
+      estatus: '', // ESTATUS
+      fecha: '', // FECHA - se llena con fecha de hoy si está vacío al guardar
       comentario: '',
       responsable: usuarioLogueado?.nombre,
       encargado: '' // <--- ¡SOLO DEBES AGREGAR ESTA LÍNEA!
@@ -624,21 +627,20 @@ const RegistroVentasView = ({
               onChange={(e) => setForm({ ...form, n_pedido: e.target.value.toUpperCase() })}
             />
           </div>
-          {/* 📦 Campo LOTE / N° DE PEDIDO: agrupa equipos de la misma compra.
-              Acepta un lote nuevo o sugiere los ya registrados (datalist). */}
+          {/* Campo TRACKING: identifica el envío o número de seguimiento del equipo. */}
           <div className={styles.campo} style={{ maxWidth: '300px', flex: 1, minWidth: '200px' }}>
-            <label style={{ color: '#00ff7f' }}>📦 LOTE / N° DE PEDIDO</label>
+            <label style={{ color: '#00ff7f' }}>TRACKING</label>
             <input
               type="text"
-              name="lote"
-              list="lotes-existentes"
-              placeholder="Ej: LOTE-LENOVO-01..."
-              value={form.lote || ""}
-              onChange={(e) => setForm({ ...form, lote: e.target.value.toUpperCase() })}
+              name="tracking"
+              list="trackings-existentes"
+              placeholder="Ej: TRK-001..."
+              value={form.tracking || ""}
+              onChange={(e) => setForm({ ...form, tracking: e.target.value.toUpperCase() })}
               style={{ border: '1px solid rgba(0, 255, 127, 0.5)', background: 'rgba(0, 255, 127, 0.05)' }}
             />
-            <datalist id="lotes-existentes">
-              {lotesExistentes.map(lote => <option key={lote} value={lote} />)}
+            <datalist id="trackings-existentes">
+              {trackingsExistentes.map(tracking => <option key={tracking} value={tracking} />)}
             </datalist>
           </div>
 {/* Nuevo Campo ENCARGADO / RESPONSABLE */}
@@ -723,7 +725,7 @@ const RegistroVentasView = ({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '15px', marginTop: '20px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginTop: '20px' }}>
             <div className={styles.campo}>
               {usuarioLogueado?.rol === 'super_admin' || usuarioLogueado?.nombre?.toUpperCase().includes('PIA') || usuarioLogueado?.permissions?.includes(PERMISSIONS.EDITAR_REGISTRO) ? (
                 <>
@@ -751,7 +753,7 @@ const RegistroVentasView = ({
                       PRECIO COSTO (S/.)
                     </label>
                     <input type="number" name="precio_costo" value={form.precio_costo} onChange={manejarCambio} placeholder="Inversión"
-                      style={{ border: '1px solid #00ff7f', background: 'rgba(0, 255, 127, 0.05)' }}
+                      style={{ border: '1px solid #00ff7f', background: 'rgba(0, 255, 127, 0.05)', maxWidth: '160px' }}
                     />
                 </div>
             ) : (
@@ -759,23 +761,54 @@ const RegistroVentasView = ({
             )}
             
             <div className={styles.campo}>
-                {usuarioLogueado?.rol === 'super_admin' || (usuarioLogueado?.nombre?.toUpperCase() === 'RAY') || (usuarioLogueado?.nombre?.toUpperCase() === 'BRUNELA') || (usuarioLogueado?.nombre?.toUpperCase() === 'MERY') || (tienePermiso && tienePermiso('ASIGNAR_PRECIOS')) ? ( // Este es el campo PRECIO VENTA
-                    <div className={styles.campo} style={{ gridColumn: 'span 2' }}> {/* Hace que abarque 2 columnas */}
+                {usuarioLogueado?.rol === 'super_admin' || (usuarioLogueado?.nombre?.toUpperCase() === 'RAY') || (usuarioLogueado?.nombre?.toUpperCase() === 'BRUNELA') || (usuarioLogueado?.nombre?.toUpperCase() === 'MERY') || (tienePermiso && tienePermiso('ASIGNAR_PRECIOS')) ? (
+                    <div className={styles.campo}>
                         <label>PRECIO DE VENTA (S/.)</label>
-                        <input type="number" name="precio" value={form.precio} onChange={manejarCambio} style={{ height: '50px', fontSize: '1.2rem' }} />
+                        <input type="number" name="precio" value={form.precio} onChange={manejarCambio} style={{ height: '40px', fontSize: '1rem', maxWidth: '160px' }} />
                     </div>
                 ) : ( // Este es el campo CELULAR para otros roles
                     <div className={styles.campo}><label>CELULAR</label><input name="cel" value={form.cel} onChange={manejarCambio} /></div>
                 )}
             </div>
+            {/* Campo CONFORMIDAD */}
+            <div className={styles.campo}>
+                <label style={{ color: '#f59e0b' }}>CONFORMIDAD</label>
+                <input
+                    type="text"
+                    name="conformidad"
+                    value={form.conformidad || ''}
+                    onChange={manejarCambio}
+                    placeholder="Ej: Conforme / Revisado..."
+                    style={{
+                        background: 'rgba(245, 158, 11, 0.1)',
+                        border: '1px solid rgba(245, 158, 11, 0.5)',
+                        color: 'white'
+                    }}
+                />
+            </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '15px', marginTop: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '15px', marginTop: '10px' }}>
             <div className={styles.campo}>
               <label>ESTADO</label>
               <select name="estado" value={form.estado} onChange={manejarCambio}>
                 {[["STOCK", "STOCK"], ["VENDIDO", "VENDIDO"], ["PENDIENTE", "REPARACIÓN"]].map(([valor, etiqueta]) => <option key={valor} value={valor}>{etiqueta}</option>)}
               </select>
+            </div>
+            <div className={styles.campo}>
+              <label style={{ color: '#f59e0b' }}>ESTATUS</label>
+              <input
+                  type="text"
+                  name="estatus"
+                  value={form.estatus || ''}
+                  onChange={manejarCambio}
+                  placeholder="Ej: Activo / En reparación..."
+                  style={{
+                      background: 'rgba(245, 158, 11, 0.1)',
+                      border: '1px solid rgba(245, 158, 11, 0.5)',
+                      color: 'white'
+                  }}
+              />
             </div>
             <div className={styles.campo}>
               <label>IMÁGEN REFERENCIAL</label>
@@ -786,6 +819,30 @@ const RegistroVentasView = ({
                 <input type="file" id="imagenes-registro" name="imagenes" onChange={manejarCambio} multiple accept="image/*" className={styles.fileInput} />
               </div>
             </div>
+          </div>
+
+          {/* Campo FECHA - Si está vacío se registra con la fecha de hoy */}
+          <div className={styles.campo} style={{ marginTop: '15px' }}>
+            <label style={{ color: '#f59e0b' }}>📅 FECHA</label>
+            <input
+              type="text"
+              name="fecha"
+              value={form.fecha || ''}
+              onChange={manejarCambio}
+              placeholder="DD/MM/AAAA (si se deja vacío, se usa la fecha de hoy)"
+              style={{
+                background: 'rgba(245, 158, 11, 0.1)',
+                border: '1px solid rgba(245, 158, 11, 0.5)',
+                color: 'white',
+                padding: '10px',
+                borderRadius: '6px',
+                maxWidth: '200px',
+                boxSizing: 'border-box'
+              }}
+            />
+            <small style={{ color: '#64748b', fontSize: '11px' }}>
+              Si se deja vacío, se registrará automáticamente con la fecha de hoy.
+            </small>
           </div>
 
           {/* --- 💬 COMENTARIO / OBSERVACIÓN ---
@@ -819,7 +876,7 @@ const RegistroVentasView = ({
           </div>
         </div>
 
-        <footer className={styles.formFooterButtons} style={{ display: 'flex', gap: '15px', marginTop: '30px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '20px', flexWrap: 'wrap' }}>
+        <footer className={styles.formFooterButtons} style={{ display: 'flex', gap: '10px', marginTop: '30px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '20px', flexWrap: 'wrap', justifyContent: 'center' }}>
           {/* Aviso global de S/N duplicado (bloquea el guardado) */}
           {serialInvalido && (
             <div style={{ width: '100%', marginBottom: '10px', padding: '10px 14px', borderRadius: '6px', background: 'rgba(239, 68, 68, 0.10)', border: '1px solid #ef4444', color: '#ef4444', fontSize: '12px', fontWeight: 'bold' }}>
@@ -829,12 +886,12 @@ const RegistroVentasView = ({
             </div>
           )}
 
-          <button type="submit" className={styles.btnSave} disabled={cargando || serialInvalido} onClick={manejarEnvioLocal} style={{ flex: 2, padding: '15px', fontWeight: 'bold', borderRadius: '8px', cursor: serialInvalido ? 'not-allowed' : 'pointer', opacity: serialInvalido ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', background: '#3397d1', color: 'white', border: 'none' }}>
+          <button type="submit" className={styles.btnSave} disabled={cargando || serialInvalido} onClick={manejarEnvioLocal} style={{ padding: '12px 24px', fontWeight: 'bold', borderRadius: '8px', cursor: serialInvalido ? 'not-allowed' : 'pointer', opacity: serialInvalido ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: '#3397d1', color: 'white', border: 'none', minWidth: '200px' }}>
             <Save size={18} />
             {cargando ? '⌛ PROCESANDO...' : (editandoId ? 'ACTUALIZAR EQUIPO' : 'GUARDAR EQUIPO')}
           </button>
           
-          <button type="button" onClick={manejarCancelarLocal} style={{ flex: 1, background: '#94a3b8', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+          <button type="button" onClick={manejarCancelarLocal} style={{ padding: '12px 24px', background: '#94a3b8', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', minWidth: '200px' }}>
             <X size={18} /> CANCELAR / VOLVER
           </button>
 
@@ -845,7 +902,7 @@ const RegistroVentasView = ({
                   : window.confirm("¿Deseas limpiar todos los campos del formulario de registro?");
                 if (confirmarBorrar) resetearFormulario();
               }} 
-              style={{ flex: 1, background: '#64748b', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}
+              style={{ padding: '12px 24px', background: '#64748b', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', minWidth: '200px' }}
             >
               ❌ BORRAR 
             </button>
