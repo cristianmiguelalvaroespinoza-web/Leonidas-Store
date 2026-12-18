@@ -905,7 +905,11 @@ const toggleModelo = (clave) => {
         { wch: 26 }, // E: MODELO (SISTEMA)
         { wch: 26 }, // F: MODELO (FÍSICO)
         { wch: 12 }, // G: VERIFICADO
-        { wch: 22 }  // H: RESULTADO
+        { wch: 22 }, // H: RESULTADO
+        { wch: 12 }, // I: TRACKING (nuevo)
+        { wch: 14 }, // J: PROCEDENCIA (nuevo)
+        { wch: 10 }, // K: ESTATUS (nuevo)
+        { wch: 10 }  // L: CONFORMIDAD (nuevo)
       ];
 
       // Altura de fila fija
@@ -1275,12 +1279,26 @@ const toggleModelo = (clave) => {
     // como sub-tablas MODELO | CANTIDAD lado a lado (ver GRUPOS_POR_FILA).
 
     const datosFormateados = datosOrdenadosParaExportar.map((item, i) => {
+      const esVendido = (item.estado || "STOCK").toUpperCase() === 'VENDIDO';
+
+      // Lógica para CONFORMIDAD y ESTATUS según el estado del equipo
+      if (esVendido) {
+        // Los equipos VENDIDOS tienen estos campos vacíos en el Excel
+        const conformidad = '';
+        const estatus = '';
+      } else {
+        // Los equipos en STOCK tienen estos valores
+        const conformidad = 'RECIBIDO';
+        const estatus = 'ENTREGADO';
+      }
+
       const row = {
         'N°': i + 1,
         FECHA: fechaVentaDe(item),
         VENDEDOR: nombreVendedorVisible(item.responsable || item.vendedor),
         MARCA: item.marca,
         MODELO: item.modelo,
+        DESCRIPCIÓN: item.descripcion || '-',
         PROCESADOR: `${item.procesador || ''} ${corregirGeneracion(item.generacion || item.gen)}`.trim() || 'N/A',
         RAM: item.ram || 'N/A',
         GPU: item.gpu || 'N/A',
@@ -1288,9 +1306,14 @@ const toggleModelo = (clave) => {
         SERIAL: item.serial,
         'N/PEDIDO': item.n_pedido || '-',
         'N/LOTE': item.lote || '-',
+        // NUEVOS CAMPOS CON LÓGICA SEGÚN ESTADO
+        TRACKING: item.lote || '-',
+        PROCEDENCIA: item.procedencia || '-',
+        // ESTATUS: "ENTREGADO" para stock, vacío para vendidos
+        ESTATUS: (item.estado || 'STOCK').toUpperCase() === 'STOCK' ? 'ENTREGADO' : '',
+        // CONFORMIDAD: "RECIBIDO" para stock, vacío para vendidos
+        CONFORMIDAD: (item.estado || 'STOCK').toUpperCase() === 'STOCK' ? 'RECIBIDO' : '',
       };
-
-      const esVendido = (item.estado || "STOCK").toUpperCase() === 'VENDIDO';
 
       if (esAdmin2) row['COSTO'] = item.precio_costo || 0;
       row['PRECIO'] = item.precio;
@@ -1610,6 +1633,7 @@ const toggleModelo = (clave) => {
       { wch: 8 },  // C: VENDEDOR
       { wch: 8 },  // D: MARCA
       { wch: 12 }, // E: MODELO
+      { wch: 24 }, // F: DESCRIPCIÓN (nueva columna, más ancha para que se lea bien)
       { wch: 12 }, // F: PROCESADOR
       { wch: 7 },  // G: RAM
       { wch: 8 },  // H: GPU
@@ -2524,7 +2548,7 @@ const toggleModelo = (clave) => {
   {item.n_pedido || '-'}
 </td>
                   <td style={{ ...estiloCelda, textAlign: 'center', color: (filtroLote !== 'TODOS' && String(item.lote || '').trim().toUpperCase() === filtroLote) ? '#00ff7f' : '#cbd5e1', fontSize: '11px', fontWeight: 'bold', whiteSpace: 'nowrap', fontFamily: 'monospace' }}>
-  {item.lote || '-'}
+  {item.tracking || item.lote || '-'}
 </td>
                   {esAdmin2 && <td style={{ ...estiloCelda, color: '#ef4444' }}>S/ {item.precio_costo || 0}</td>}
                   <td style={{ ...estiloCelda, textAlign: 'center', color: tienePrecio ? '#60a5fa' : '#ef4444', fontWeight: 'bold' }}>
