@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 
 const PanelGestionUsuarios = ({ 
   usuarios, onToggleActivo, usuarioLogueado,
@@ -10,6 +10,19 @@ const PanelGestionUsuarios = ({
   const [nuevoRol, setNuevoRol] = useState('');
   // --- NUEVO: Estado para el formulario de creación de usuario ---
   const [editingUser, setEditingUser] = useState(null); // Para el modal de permisos individuales
+
+  // --- DETECCIÓN DE DUPLICADOS: agrupa usuarios por nombre de login ---
+  const conteoPorLogin = useMemo(() => {
+    const counts = {};
+    (usuarios || []).forEach((u) => {
+      const key = (u.user || '').toLowerCase().trim();
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    return counts;
+  }, [usuarios]);
+
+  const esDuplicado = (user) => (conteoPorLogin[(user.user || '').toLowerCase().trim()] || 0) > 1;
+  const esSesionActiva = (user) => usuarioLogueado && usuarioLogueado.id === user.id;
   const [newUserInfo, setNewUserInfo] = useState({
     nombre: '',
     user: '',
@@ -134,6 +147,14 @@ const PanelGestionUsuarios = ({
       <p style={{ color: '#aaa', marginBottom: '20px' }}>
         Activa/desactiva cuentas, cambia roles y personaliza permisos. Los cambios se guardan en este navegador.
       </p>
+      {/* Nota de ayuda para identificar duplicados antes de eliminar */}
+      <div style={{ marginBottom: '16px', padding: '10px 14px', background: '#1e293b', borderLeft: '4px solid #0ea5e9', borderRadius: '4px', fontSize: '0.85rem', color: '#e2e8f0', lineHeight: '1.5' }}>
+        <strong>¿Cuál duplicado eliminar?</strong><br/>
+        • <strong>ID Firestore:</strong> cada copia de un usuario tiene un ID distinto. Compará con el ID del usuario que tenés logueado.<br/>
+        • <strong>👤 Sesión activa:</strong> es el usuario con el que estás entrando ahora — <strong>no lo elimines</strong>.<br/>
+        • <strong>⚠️ Duplicado:</strong> hay más de una ficha con el mismo nombre de login.<br/>
+        <strong>Recomendación:</strong> en vez de borrar, primero usá "Desactivar" en la copia que no uses. Si todo sigue funcionando, entonces eliminá permanentemente con 🗑️.
+      </div>
       <div className="table-wrapper-global">
         <table className="tabla-moderna" style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
@@ -150,7 +171,22 @@ const PanelGestionUsuarios = ({
               .filter(user => user.rol !== 'super_admin') // Ocultamos al super_admin de la lista para que no sea editable.
               .map(user => (
               <tr key={user.id} >
-                <td style={cellStyle}>{user.nombre}</td>
+                <td style={cellStyle}>
+                  {user.nombre}
+                  {esDuplicado(user) && (
+                    <span style={{ display: 'inline-block', marginLeft: '6px', padding: '1px 6px', background: '#7f1d1d', color: '#ffc1c1', borderRadius: '10px', fontSize: '0.7rem', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                      ⚠️ Duplicado
+                    </span>
+                  )}
+                  {esSesionActiva(user) && (
+                    <span style={{ display: 'inline-block', marginLeft: '6px', padding: '1px 6px', background: '#0ea5e9', color: 'white', borderRadius: '10px', fontSize: '0.7rem', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                      👤 Sesión activa
+                    </span>
+                  )}
+                  <div style={{ fontSize: '0.68rem', color: '#64748b', fontFamily: 'monospace', marginTop: '2px', whiteSpace: 'nowrap' }}>
+                    ID Firestore: {user.id}
+                  </div>
+                </td>
                 <td style={cellStyle}>{user.user}</td>
                 <td style={cellStyle}>
                   {tienePermiso(allPermissions.GESTIONAR_ROLES) ? (

@@ -713,78 +713,75 @@ const RegistroVentasView = ({
         return;
       }
 
-      // Tamaño de etiqueta: 60 mm x 40 mm (ticket horizontal)
-      const anchoTicket = 60;
-      const altoTicket = 40;
+      const anchoTicket = 50;
+      const altoTicket = 25;
+      const centroX = anchoTicket / 2;
+
       const pdf = new jsPDF({
         orientation: 'landscape',
         unit: 'mm',
         format: [anchoTicket, altoTicket]
       });
 
+      const limpiar = (v) => String(v || '').trim().toUpperCase();
+
       for (let i = 0; i < seriales.length; i++) {
-        const serial = String(seriales[i]).trim().toUpperCase();
+        const serial = limpiar(seriales[i]);
+        if (i > 0) pdf.addPage([anchoTicket, altoTicket], 'landscape');
 
-        if (i > 0) pdf.addPage([anchoTicket, altoTicket]);
-
-        // 1) Generar código de barras en un canvas temporal
+        // 1) Código de barras con margen lateral (quiet zone) y proporción limpia
         const barcodeCanvas = document.createElement('canvas');
         JsBarcode(barcodeCanvas, serial, {
           format: 'CODE128',
-          width: 2,
-          height: 20,
-          displayValue: true,
-          fontSize: 10,
-          margin: 4,
+          width: 1.5,
+          height: 45,
+          displayValue: false,
+          margin: 8,
           background: '#ffffff',
           lineColor: '#000000'
         });
 
-        // 2) Dibujar el ticket directamente con jsPDF (sin html2canvas)
-        const centroX = anchoTicket / 2;
+        const ratio = barcodeCanvas.width / barcodeCanvas.height;
+        const maxW = 44;
+        const maxH = 6.2;
+        let barcodeW = maxW;
+        let barcodeH = barcodeW / ratio;
+        if (barcodeH > maxH) {
+          barcodeH = maxH;
+          barcodeW = barcodeH * ratio;
+        }
 
-        // FINPRO (centrado, arriba)
-        pdf.setFontSize(13);
+        // 2) Encabezado
         pdf.setFont(undefined, 'bold');
-        pdf.text('FINPRO', centroX, 7, { align: 'center' });
+        pdf.setFontSize(7);
+        pdf.text('FINPRO', centroX, 3.2, { align: 'center' });
 
-        // Código de barras (centrado debajo de FINPRO)
+        // 3) Código de barras centrado
         const barcodeImg = barcodeCanvas.toDataURL('image/png');
-        const barcodeW = 48;
-        const barcodeH = 12;
-        pdf.addImage(barcodeImg, 'PNG', centroX - barcodeW / 2, 9, barcodeW, barcodeH);
+        pdf.addImage(barcodeImg, 'PNG', centroX - barcodeW / 2, 4.0, barcodeW, barcodeH);
 
-        // S/N
-        pdf.setFontSize(9);
+        // 4) Datos (cabida real en 25 mm sin tocar bordes)
         pdf.setFont(undefined, 'normal');
-        pdf.text(`S/N: ${serial}`, centroX, 20, { align: 'center' });
+        pdf.setFontSize(5.4);
+        pdf.text(`S/N: ${serial}`, centroX, 13.0, { align: 'center' });
+        pdf.text(`MARCA: ${limpiar(form.marca)}`, centroX, 15.6, { align: 'center' });
+        pdf.text(`MODELO: ${limpiar(form.modelo)}`, centroX, 18.2, { align: 'center' });
+        pdf.text(`N/P: ${limpiar(form.n_pedido)}`, centroX, 20.8, { align: 'center' });
+        pdf.text(`PROC: ${limpiar(form.procedencia)}`, centroX, 23.2, { align: 'center' });
 
-        // MARCA
-        pdf.text(`MARCA: ${String(form.marca || '').toUpperCase()}`, centroX, 24, { align: 'center' });
-
-        // MODELO
-        pdf.text(`MODELO: ${String(form.modelo || '').toUpperCase()}`, centroX, 28, { align: 'center' });
-
-        // N/P
-        pdf.text(`N/P: ${String(form.n_pedido || '').toUpperCase()}`, centroX, 32, { align: 'center' });
-
-        // PROCEDENCIA
-        pdf.text(`PROCEDENCIA: ${String(form.procedencia || '').toUpperCase()}`, centroX, 36, { align: 'center' });
-
-        // Número correlativo de etiqueta (abajo a la derecha)
-        pdf.setFontSize(10);
+        // 5) Correlativo dentro del área útil
         pdf.setFont(undefined, 'bold');
-        pdf.text(String(i + 1), anchoTicket - 4, altoTicket - 3, { align: 'right' });
+        pdf.setFontSize(5.5);
+        pdf.text(String(i + 1), anchoTicket - 1.5, altoTicket - 1.2, { align: 'right' });
       }
 
-      const nombreArchivo = `Ticket_${String(form.marca || 'Equipo').replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`;
+      const nombreArchivo = `Ticket_${limpiar(form.marca) || 'Equipo'}_${new Date().toISOString().slice(0, 10)}.pdf`;
       pdf.save(nombreArchivo);
     } catch (error) {
       console.error('Error al generar ticket PDF:', error);
       alert('❌ No se pudo generar el ticket: ' + (error?.message || error));
     }
   };
-
   return (
     <div className={`${styles.registroContainer} fade-in`}>
       <form className={styles.formularioLeonidas} onSubmit={(e) => e.preventDefault()}>
