@@ -29,13 +29,13 @@ import { saveAs } from 'file-saver';
 import styles from './PanelInformes.module.css';
 import ReporteDiarioView from './ReporteDiario/ReporteDiarioView.jsx'; // REUBICADO: Movido a su propia carpeta para mejor organización y corregir el error.
 
-const PanelInformes = ({ laptops, manejarGeneracionReporte, cargando, usuarioLogueado, tienePermiso }) => {
+const PanelInformes = ({ laptops, usuarios = [], manejarGeneracionReporte, cargando, usuarioLogueado, tienePermiso }) => {
   // --- ESTADOS ORIGINALES ---
   const [vistaInterna, setVistaInterna] = useState('generador'); // 'generador' o 'diario'
   const [periodoInterno, setPeriodoInterno] = useState('dia');
-  const [fechaManual, setFechaManual] = useState(new Date().toISOString().split('T')[0]);
+  const [fechaManual, setFechaManual] = useState(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10));
   const [periodoTabla, setPeriodoTabla] = useState('dia'); 
-  const [fechaTabla, setFechaTabla] = useState(new Date().toISOString().split('T')[0]);
+  const [fechaTabla, setFechaTabla] = useState(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10));
   const [mostrarModalVendidos, setMostrarModalVendidos] = useState(false);
 
   // 👇 PEGA ESTA FUNCIÓN AQUÍ 👇
@@ -118,6 +118,24 @@ const PanelInformes = ({ laptops, manejarGeneracionReporte, cargando, usuarioLog
   // --- NUEVO ESTADO PARA EL HISTORIAL DE ACTIVIDAD ---
   const [mostrarHistorial, setMostrarHistorial] = useState(false);
 
+  const nombreResponsableVenta = (venta) => {
+    const valor = venta?.responsable_venta ?? venta?.vendedor_final ?? venta?.responsable ?? venta?.vendedor;
+    const texto = String(typeof valor === 'object' ? (valor?.nombre || valor?.user || '') : (valor || '')).trim();
+    if (!texto) return String(usuarios.find(u => String(u.rol || '').toLowerCase() === 'super_admin')?.nombre || 'LEONIDAS').trim().toUpperCase();
+    if (/^(JEFE|LEONIDAS)$/i.test(texto)) {
+      const jefe = usuarios.find(u => String(u.rol || '').toLowerCase() === 'super_admin') || usuarios.find(u => /^(JEFE|LEONIDAS)$/i.test(String(u.nombre || u.usuario || '').trim()));
+      return String(jefe?.nombre || jefe?.usuario || 'LEONIDAS').trim().toUpperCase();
+    }
+    const usuario = usuarios.find(u => [u.nombre, u.usuario, u.username].some(n =>
+      String(n || '').trim().toLocaleLowerCase('es') === texto.toLocaleLowerCase('es')
+    ));
+    if (usuario) return String(usuario.nombre || usuario.usuario || usuario.username).trim().toUpperCase();
+    const nombre = texto.toUpperCase();
+    if (nombre.includes('PIA') || nombre.includes('LEONIDAS') || nombre.includes('JEFE')) return String(usuarios.find(u => String(u.rol || '').toLowerCase() === 'super_admin')?.nombre || 'LEONIDAS').trim().toUpperCase();
+    if (nombre.includes('PERSONAL ADMINISTRADOR')) return 'PERSONAL ADMINISTRADOR';
+    return nombre;
+  };
+
   // --- NUEVOS ESTADOS PARA LA INTERCEPCIÓN DE LEONIDAS ---
   const [showModalLeonidas, setShowModalLeonidas] = useState(false);
   const [modalDataLeonidas, setModalDataLeonidas] = useState(null);
@@ -126,7 +144,13 @@ const PanelInformes = ({ laptops, manejarGeneracionReporte, cargando, usuarioLog
   // --- FUNCIONES DE APOYO ---
   const limpiarFecha = (str) => {
     if (!str) return "";
-    return str.split('/').map(p => parseInt(p, 10)).join('/');
+    if (typeof str?.toDate === 'function') str = str.toDate();
+    if (str instanceof Date) return Number.isNaN(str.getTime()) ? '' : `${str.getFullYear()}-${String(str.getMonth() + 1).padStart(2, '0')}-${String(str.getDate()).padStart(2, '0')}`;
+    const texto = String(str).trim();
+    const iso = texto.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+    const local = texto.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    return local ? `${local[3]}-${local[2].padStart(2, '0')}-${local[1].padStart(2, '0')}` : '';
   };
 
 // FUNCIÓN PARA CONTROLAR EL MODAL DE LEONIDAS
@@ -262,21 +286,7 @@ const PanelInformes = ({ laptops, manejarGeneracionReporte, cargando, usuarioLog
     const filtradas = registrosParaTabla.filter(l => {
       if (l.estado?.trim().toUpperCase() !== 'VENDIDO') return false;
       
-      // NORMALIZACIÓN DE DATOS
-      const nombreEnDB = (l.responsable || "").trim().toUpperCase();
-      const rolEnDB = (l.rol_responsable || "").trim().toLowerCase();
-      let asignado = '';
-
-      if (nombreEnDB.includes('DAVID')) asignado = 'DAVID';
-      else if (nombreEnDB.includes('CRISTOFER')) asignado = 'CRISTOFER';
-      else if (nombreEnDB.includes('YAEL')) asignado = 'YAEL';
-      else if (nombreEnDB.includes('RAY')) asignado = 'RAY';
-        else if (nombreEnDB.includes('PIA')) asignado = 'JEFE'; // PIA cuenta como GENERAL
-      else if (rolEnDB === 'administrador_ventas' || nombreEnDB.includes('PERSONAL ADMINISTRADOR')) asignado = 'PERSONAL ADMINISTRADOR';
-      else if (rolEnDB === 'super_admin' || nombreEnDB.includes('LEONIDAS') || nombreEnDB.includes('JEFE')) asignado = 'JEFE';
-      else asignado = 'JEFE';
-
-      return asignado === nombreVendedor;
+      return nombreResponsableVenta(l) === nombreVendedor;
     });
 
     // Forzamos que el estado se actualice con la lista nueva y limpia
@@ -296,20 +306,7 @@ const PanelInformes = ({ laptops, manejarGeneracionReporte, cargando, usuarioLog
       const fechaReporte = periodoTabla === 'dia' ? new Date().toLocaleDateString('es-PE') : fechaTabla;
       const equiposVendedor = registrosParaTabla.filter(l => {
         if (l.estado?.trim().toUpperCase() !== 'VENDIDO') return false;
-        const nombreEnDB = (l.responsable || "").toUpperCase();
-        const rolEnDB = (l.rol_responsable || "").trim().toLowerCase();
-        let asignado = '';
-
-        if (nombreEnDB.includes('DAVID')) asignado = 'DAVID';
-        else if (nombreEnDB.includes('CRISTOFER')) asignado = 'CRISTOFER';
-        else if (nombreEnDB.includes('YAEL')) asignado = 'YAEL';
-        else if (nombreEnDB.includes('RAY')) asignado = 'RAY';
-        else if (nombreEnDB.includes('PIA')) asignado = 'JEFE'; // PIA cuenta como GENERAL
-        else if (rolEnDB === 'administrador_ventas' || nombreEnDB.includes('PERSONAL ADMINISTRADOR')) asignado = 'PERSONAL ADMINISTRADOR';
-        else if (rolEnDB === 'super_admin' || nombreEnDB.includes('LEONIDAS') || nombreEnDB.includes('JEFE')) asignado = 'JEFE';
-        else asignado = 'JEFE';
-
-        return asignado === nombre;
+        return nombreResponsableVenta(l) === nombre;
       });
       const datosExcel = [
         { "REPORTE": "FINPRO STORE - SISTEMA DE VENTAS" },
@@ -395,20 +392,7 @@ const PanelInformes = ({ laptops, manejarGeneracionReporte, cargando, usuarioLog
       });
       const equiposVendedor = registrosParaTabla.filter(l => {
         if (l.estado?.trim().toUpperCase() !== 'VENDIDO') return false;
-        const nombreEnDB = (l.responsable || "").toUpperCase();
-        const rolEnDB = (l.rol_responsable || "").trim().toLowerCase();
-        let asignado = '';
-
-        if (nombreEnDB.includes('DAVID')) asignado = 'DAVID';
-        else if (nombreEnDB.includes('CRISTOFER')) asignado = 'CRISTOFER';
-        else if (nombreEnDB.includes('YAEL')) asignado = 'YAEL';
-        else if (nombreEnDB.includes('RAY')) asignado = 'RAY';
-        else if (nombreEnDB.includes('PIA')) asignado = 'JEFE'; // PIA cuenta como GENERAL
-        else if (rolEnDB === 'administrador_ventas' || nombreEnDB.includes('PERSONAL ADMINISTRADOR')) asignado = 'PERSONAL ADMINISTRADOR';
-        else if (rolEnDB === 'super_admin' || nombreEnDB.includes('LEONIDAS') || nombreEnDB.includes('JEFE')) asignado = 'JEFE';
-        else asignado = 'JEFE';
-
-        return asignado === nombre;
+        return nombreResponsableVenta(l) === nombre;
       });
       doc.setFontSize(11);
       doc.text("LISTA DE EQUIPOS VENDIDOS:", 14, doc.lastAutoTable.finalY + 10);
@@ -447,8 +431,9 @@ const PanelInformes = ({ laptops, manejarGeneracionReporte, cargando, usuarioLog
       // 1. Obtenemos las fechas (priorizando fecha de venta si existe)
       // Usamos el formato que entiende JS (YYYY-MM-DD) si es posible
       const obtenerFechaIso = (item) => {
-        const f = item.fecha_venta || item.fecha || "";
+        const f = item.fecha_venta || item.fecha_despacho || item.fecha || "";
         if (!f) return 0;
+        if (typeof f !== 'string') return typeof f?.toDate === 'function' ? f.toDate().getTime() : (f instanceof Date ? f.getTime() : 0);
         // Si tu fecha es "DD/MM/YYYY", la convertimos a "YYYY-MM-DD"
         const partes = f.split('/');
         if (partes.length === 3) {
@@ -467,31 +452,28 @@ const PanelInformes = ({ laptops, manejarGeneracionReporte, cargando, usuarioLog
 
  const registrosParaTabla = useMemo(() => {
     const hoy = new Date();
-    // Formato estándar D/M/YYYY para comparar con limpiarFecha
-    const hoyStr = `${hoy.getDate()}/${hoy.getMonth() + 1}/${hoy.getFullYear()}`;
+    const hoyStr = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
     
     return laptops.filter(l => {
-      const fEquipo = limpiarFecha(l.fecha);
-      const fVenta = limpiarFecha(l.fecha_venta);
+      const esVendida = String(l.estado || '').trim().toUpperCase() === 'VENDIDO';
+      const fechaReporte = esVendida
+        ? limpiarFecha(l.fecha_venta || l.fecha_despacho || l.fecha)
+        : limpiarFecha(l.fecha);
 
       if (periodoTabla === 'dia') {
-        return fEquipo === hoyStr || fVenta === hoyStr;
+        return fechaReporte === hoyStr;
       }
       
       if (periodoTabla === 'calendario') {
         if (!fechaTabla) return false;
         const [y, m, d] = fechaTabla.split('-');
-        const fBusca = `${parseInt(d)}/${parseInt(m)}/${y}`;
-        return fEquipo === fBusca || fVenta === fBusca;
+        return fechaReporte === `${y}-${m}-${d}`;
       }
 
       if (periodoTabla === 'mes') {
         const mesActual = hoy.getMonth() + 1;
         const anioActual = hoy.getFullYear();
-        // Priorizamos fecha de venta para el reporte mensual
-        const fechaAnalizar = l.fecha_venta || l.fecha || "";
-        const [dl, ml, al] = fechaAnalizar.split('/');
-        return parseInt(ml) === mesActual && parseInt(al) === anioActual;
+        return fechaReporte.startsWith(`${anioActual}-${String(mesActual).padStart(2, '0')}`);
       }
       return true;
     });
@@ -499,46 +481,27 @@ const PanelInformes = ({ laptops, manejarGeneracionReporte, cargando, usuarioLog
 
   // --- RENDIMIENTO POR VENDEDOR (DINÁMICO) ---
   const rendimientoUsuarios = useMemo(() => {
-    const data = {
-      'JEFE': { cantidad: 0, total: 0, color: '#00ff7f' },
-      'DAVID': { cantidad: 0, total: 0, color: '#3b82f6' },
-      'CRISTOFER': { cantidad: 0, total: 0, color: '#0ea5e9' },
-      'YAEL': { cantidad: 0, total: 0, color: '#a855f7' },
-      'RAY': { cantidad: 0, total: 0, color: '#f97316' },
-      'PERSONAL ADMINISTRADOR': { cantidad: 0, total: 0, color: '#f59e0b' }
-    };
-
+    const paleta = ['#00ff7f', '#3b82f6', '#0ea5e9', '#a855f7', '#f97316', '#f59e0b', '#ec4899', '#14b8a6'];
+    const data = {};
+    const jefeUsuario = usuarios.find(u => String(u.rol || '').toLowerCase() === 'super_admin') || usuarios.find(u => /^(JEFE|LEONIDAS)$/i.test(String(u.nombre || u.usuario || '').trim()));
+    (usuarios || []).filter(u => u?.activo !== false).forEach((u, index) => {
+      const nombre = String(u.nombre || u.usuario || u.username || '').trim().toUpperCase();
+      if (/^(JEFE|LEONIDAS)$/i.test(nombre) && jefeUsuario && u !== jefeUsuario) return;
+      if (nombre && !data[nombre]) data[nombre] = { cantidad: 0, total: 0, color: paleta[index % paleta.length] };
+    });
+    ['DAVID', 'CRISTOFER', 'YAEL', 'RAY', 'PERSONAL ADMINISTRADOR'].forEach((nombre, index) => {
+      if (!data[nombre]) data[nombre] = { cantidad: 0, total: 0, color: paleta[index % paleta.length] };
+    });
     registrosParaTabla.forEach(l => {
-      if (l.estado?.trim().toUpperCase() === 'VENDIDO') {
-        const nombreEnDB = (l.responsable || "").trim().toUpperCase();
-        const rolEnDB = (l.rol_responsable || "").trim().toLowerCase();
-        
-        let asignado = '';
-
-        // Lógica de asignación de ventas
-        if (nombreEnDB.includes('DAVID')) asignado = 'DAVID';
-        else if (nombreEnDB.includes('CRISTOFER')) asignado = 'CRISTOFER';
-        else if (nombreEnDB.includes('YAEL')) asignado = 'YAEL';
-        else if (nombreEnDB.includes('RAY')) asignado = 'RAY';
-        else if (nombreEnDB.includes('PIA')) asignado = 'JEFE'; // PIA cuenta como GENERAL
-        // Prioridad para el rol de administrador
-        else if (rolEnDB === 'administrador_ventas' || nombreEnDB.includes('PERSONAL ADMINISTRADOR')) asignado = 'PERSONAL ADMINISTRADOR';
-        // Prioridad para el super admin
-        else if (rolEnDB === 'super_admin' || nombreEnDB.includes('LEONIDAS') || nombreEnDB.includes('JEFE')) asignado = 'JEFE';
-        // Caso por defecto: cualquier otro usuario va a Leonidas
-        else asignado = 'JEFE';
-
-        if (data[asignado]) {
-          data[asignado].cantidad += 1;
-          const precioNum = typeof l.precio === 'string' 
-            ? parseFloat(l.precio.replace(/[^0-9.]/g, '')) 
-            : Number(l.precio || 0);
-          data[asignado].total += (precioNum || 0);
-        }
-      }
+      if (String(l.estado || '').trim().toUpperCase() !== 'VENDIDO') return;
+      const asignado = nombreResponsableVenta(l);
+      if (!data[asignado]) data[asignado] = { cantidad: 0, total: 0, color: paleta[Object.keys(data).length % paleta.length] };
+      data[asignado].cantidad += 1;
+      const precioNum = typeof l.precio === 'string' ? parseFloat(l.precio.replace(/[^0-9.]/g, '')) : Number(l.precio || 0);
+      data[asignado].total += precioNum || 0;
     });
     return data;
-  }, [registrosParaTabla]);
+  }, [registrosParaTabla, usuarios]);
 
   const totalVentasTabla = Object.values(rendimientoUsuarios).reduce((acc, curr) => acc + curr.total, 0);
   const laptopsVendidasHistorico = useMemo(() => laptops.filter(l => (l.estado || '').toUpperCase().trim() === 'VENDIDO'), [laptops]);
@@ -652,7 +615,7 @@ const PanelInformes = ({ laptops, manejarGeneracionReporte, cargando, usuarioLog
                     <input 
                       type="date" 
                       value={fechaTabla} 
-                      onChange={(e) => setFechaTabla(e.target.value)}
+                      onChange={(e) => { setFechaTabla(e.target.value); setPeriodoTabla('calendario'); }}
                       style={{
                         height: '32px',
                         width: '135px',

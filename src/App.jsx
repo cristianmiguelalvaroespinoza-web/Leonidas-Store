@@ -94,7 +94,7 @@ const [usuarioPendiente, setUsuarioPendiente] = useState(null);
   const [tipoPeriodo, setTipoPeriodo] = useState('dia');
   const [passDigitado, setPassDigitado] = useState(""); 
   const [configCargada, setConfigCargada] = useState(false); // NUEVO: Estado de carga para datos de la nube
-  const [fechaPersonalizada, setFechaPersonalizada] = useState(new Date().toISOString().split('T')[0]);
+  const [fechaPersonalizada, setFechaPersonalizada] = useState(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10));
   const [usuarioLogueado, setUsuarioLogueado] = useState(null);
   const [listaUsuarios, setListaUsuarios] = useState([]); // MODIFICADO: Inicia vacío, se llenará desde la nube
   const [rolesConPermisos, setRolesConPermisos] = useState({}); // MODIFICADO: Inicia vacío, se llenará desde la nube
@@ -470,29 +470,33 @@ const manejarGeneracionReporte = (formato, config = {}) => {
   // Función de normalización para que 08/04 sea igual a 8/4
   const normalizar = (fechaStr) => {
     if (!fechaStr) return "";
-    const partes = fechaStr.split('/');
-    if (partes.length !== 3) return fechaStr;
-    return `${parseInt(partes[0])}/${parseInt(partes[1])}/${partes[2]}`;
+    if (typeof fechaStr?.toDate === 'function') fechaStr = fechaStr.toDate();
+    if (fechaStr instanceof Date) return Number.isNaN(fechaStr.getTime()) ? '' : `${fechaStr.getFullYear()}-${String(fechaStr.getMonth() + 1).padStart(2, '0')}-${String(fechaStr.getDate()).padStart(2, '0')}`;
+    const texto = String(fechaStr).trim();
+    const iso = texto.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+    const local = texto.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    return local ? `${local[3]}-${local[2].padStart(2, '0')}-${local[1].padStart(2, '0')}` : '';
   };
 
-  const hoyStr = normalizar(hoy.toLocaleDateString('es-PE'));
+  const hoyStr = normalizar(hoy);
 
   const filtrados = laptops.filter(lap => {
-    // Usamos fecha_venta para el reporte, o fecha de ingreso si no tiene venta
-    const fechaLapStr = normalizar(lap.fecha_venta || lap.fecha || "");
+    // Las ventas usan fecha de venta/despacho; el stock usa fecha de ingreso.
+    const esVendida = String(lap.estado || '').trim().toUpperCase() === 'VENDIDO';
+    const fechaLapStr = normalizar(esVendida
+      ? (lap.fecha_venta || lap.fecha_despacho || lap.fecha)
+      : lap.fecha);
 
     if (tipoPeriodo === 'dia') {
       return fechaLapStr === hoyStr;
     } 
     else if (tipoPeriodo === 'calendario') {
-      const [ySel, mSel, dSel] = fechaPersonalizada.split('-');
-      const fechaBuscada = `${parseInt(dSel)}/${parseInt(mSel)}/${ySel}`;
-      return fechaLapStr === fechaBuscada;
+      return fechaLapStr === fechaPersonalizada;
     } 
     else {
       // Filtro por Mes Actual
-      const [d, m, a] = fechaLapStr.split('/');
-      return (parseInt(m) - 1) === hoy.getMonth() && parseInt(a) === hoy.getFullYear();
+      return fechaLapStr.startsWith(`${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`);
     }
   });
 
@@ -609,7 +613,7 @@ const enviarInformeDiarioEmailJS = async (params = {}) => {
       const num_pedidos = new Set(laptopsFiltradas.map(l => l.n_pedido).filter(Boolean)).size;
 
       const templateParams = {
-        user_email: 'Percycuentas33@gmail.com, cristianmiguelalvaroespinoza@gmail.com',
+        user_email: 'Percycuentas33@gmail.com, cristianmiguelalvaroespinoza@gmail.com, tompearllegend@gmail.com',
         subject_date: new Date().toLocaleDateString('es-PE'),
         remitente_nombre: usuarioLogueado?.nombre || "Sistema",
         titulo_informe: "INFORME DE TABLA",
@@ -643,26 +647,25 @@ const enviarInformeDiarioEmailJS = async (params = {}) => {
     const anioActual = hoy.getFullYear();
     const normalizar = (fechaStr) => {
       if (!fechaStr) return "";
-      const partes = fechaStr.split('/');
-      return partes.length !== 3 ? fechaStr : `${parseInt(partes[0])}/${parseInt(partes[1])}/${partes[2]}`;
+      if (typeof fechaStr?.toDate === 'function') fechaStr = fechaStr.toDate();
+      if (fechaStr instanceof Date) return Number.isNaN(fechaStr.getTime()) ? '' : `${fechaStr.getFullYear()}-${String(fechaStr.getMonth() + 1).padStart(2, '0')}-${String(fechaStr.getDate()).padStart(2, '0')}`;
+      const texto = String(fechaStr).trim();
+      const iso = texto.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+      const local = texto.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      return local ? `${local[3]}-${local[2].padStart(2, '0')}-${local[1].padStart(2, '0')}` : '';
     };
     const esDelPeriodo = (fechaStr, tipoPeriodo, fechaPersonalizada) => {
       if (!fechaStr) return false;
       const fechaNormalizada = normalizar(fechaStr);
-      if (tipoPeriodo === 'dia') return fechaNormalizada === normalizar(hoy.toLocaleDateString('es-PE'));
-      if (tipoPeriodo === 'calendario') {
-        const [y, m, d] = fechaPersonalizada.split('-');
-        return fechaNormalizada === `${parseInt(d)}/${parseInt(m)}/${y}`;
-      }
-      if (tipoPeriodo === 'mes') {
-        const [d, m, a] = fechaNormalizada.split('/');
-        return parseInt(m) === mesActual && parseInt(a) === anioActual;
-      }
+      if (tipoPeriodo === 'dia') return fechaNormalizada === normalizar(hoy);
+      if (tipoPeriodo === 'calendario') return fechaNormalizada === fechaPersonalizada;
+      if (tipoPeriodo === 'mes') return fechaNormalizada.startsWith(`${anioActual}-${String(mesActual).padStart(2, '0')}`);
       return false;
     };
 
     const registradosEnPeriodo = laptops.filter(lap => esDelPeriodo(lap.fecha, tipo, fecha));
-    const vendidosEnPeriodo = laptops.filter(lap => lap.estado?.toUpperCase().trim() === 'VENDIDO' && esDelPeriodo(lap.fecha_venta || lap.fecha, tipo, fecha));
+    const vendidosEnPeriodo = laptops.filter(lap => lap.estado?.toUpperCase().trim() === 'VENDIDO' && esDelPeriodo(lap.fecha_venta || lap.fecha_despacho || lap.fecha, tipo, fecha));
     const fechaParaInforme = tipo === 'dia' ? hoy.toLocaleDateString('es-PE') : tipo === 'mes' ? `Mes de ${hoy.toLocaleString('es-PE', { month: 'long' })}` : fecha;
 
     if (registradosEnPeriodo.length === 0 && vendidosEnPeriodo.length === 0) {
@@ -1951,6 +1954,11 @@ if (!autenticado) {
                   if (item.esDropdown) {
                     const isOpen = item.estilo === 'dropdown-tg' ? dropdownTGAbierto :
                                    item.estilo === 'dropdown-salidas' ? dropdownSalidasAbierto : dropdownInformesAbierto;
+                    const isActive = item.estilo === 'dropdown-tg'
+                      ? ['excel_interno', 'almacen'].includes(pestanaActual)
+                      : item.estilo === 'dropdown-salidas'
+                        ? ['despachos', 'ventas'].includes(pestanaActual)
+                        : ['informes', 'gestion_usuarios'].includes(pestanaActual);
 
                     const toggleDropdown = () => {
                       if (item.estilo === 'dropdown-tg') {
@@ -1986,7 +1994,7 @@ if (!autenticado) {
                         <button
                           key={item.pestana + '-btn'}
                           type="button"
-                          className={`nav-btn ${pestanaActual === item.pestana || pestanaActual === dropdownTGSeleccionado || pestanaActual === dropdownSalidasSeleccionado || pestanaActual === dropdownInformesSeleccionado ? 'active' : ''} ${item.className || ''} ${isOpen ? 'dropdown-open' : ''}`}
+                          className={`nav-btn ${isActive ? 'active' : ''} ${item.className || ''} ${isOpen ? 'dropdown-open' : ''}`}
                           onMouseDown={(e) => { e.stopPropagation(); toggleDropdown(); }}
                           style={item.style}
                         >
@@ -2286,6 +2294,7 @@ if (!autenticado) {
           <div className="animacion-entrada-seccion">
             <PanelInformes 
               laptops={laptops} 
+              usuarios={listaUsuarios}
               manejarGeneracionReporte={manejarGeneracionReporte} 
               cargando={cargando} 
               usuarioLogueado={usuarioLogueado}
