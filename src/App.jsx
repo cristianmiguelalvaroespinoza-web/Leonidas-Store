@@ -105,6 +105,7 @@ const [usuarioPendiente, setUsuarioPendiente] = useState(null);
   const [editandoId, setEditandoId] = useState(null);
   const [listaSeriales, setListaSeriales] = useState([""]);
   const [fechaFiltro, setFechaFiltro] = useState('');
+  const [resetTablaGeneralSignal, setResetTablaGeneralSignal] = useState(0);
   
   const [fechaConsulta, setFechaConsulta] = useState("");
   const [mostrarManual, setMostrarManual] = useState({});
@@ -364,7 +365,7 @@ const [verPassword, setVerPassword] = useState(false);
     if (tienePermiso(PERMISSIONS.VER_INFORMES)) pestanasPermitidas.push('informes');
     if (tienePermiso(PERMISSIONS.VER_ALMACENES)) pestanasPermitidas.push('almacenes');
     if (tienePermiso(PERMISSIONS.VER_VENTAS)) pestanasPermitidas.push('ventas');
-    pestanasPermitidas.push('despachos');
+    if (tienePermiso(PERMISSIONS.VER_DESPACHOS)) pestanasPermitidas.push('despachos');
     if (tienePermiso(PERMISSIONS.VER_ALMACEN)) pestanasPermitidas.push('almacen');
     if (tienePermiso(PERMISSIONS.REGISTRAR)) pestanasPermitidas.push('registro');
     if (tienePermiso(PERMISSIONS.GESTIONAR_USUARIOS)) pestanasPermitidas.push('gestion_usuarios');
@@ -824,6 +825,7 @@ const enviarInformeDiarioEmailJS = async (params = {}) => {
   setFechaFiltro("");
   setFiltroEstado("TODOS");
   setFechaConsulta("");
+  setResetTablaGeneralSignal(prev => prev + 1);
   // Esto hará que el filtro 'coincideTexto' y 'coincideFecha' sean siempre true
 };
 
@@ -1253,12 +1255,24 @@ const laptopsFiltradas = laptops.filter(lap => {
     }, { inversionTotal: 0, utilidadTotal: 0 });
   }, [laptopsFiltradas, usuarioLogueado]); // Se recalcula si los filtros cambian o el usuario/permisos cambian.
 
+const abrirDropdownNav = (estilo) => {
+  setDropdownTGAbierto(estilo === 'dropdown-tg');
+  setDropdownSalidasAbierto(estilo === 'dropdown-salidas');
+  setDropdownInformesAbierto(estilo === 'dropdown-informes');
+};
+
 // --- Lógica para el menú de navegación desplazable ---
   const navItems = useMemo(() => {
     const items = [];
+    const puedeVerTablaGeneral = tienePermiso(PERMISSIONS.VER_TABLA_GENERAL);
+    const puedeVerAlmacen = tienePermiso(PERMISSIONS.VER_ALMACEN);
+    const puedeVerDespachos = tienePermiso(PERMISSIONS.VER_DESPACHOS);
+    const puedeVerVentas = tienePermiso(PERMISSIONS.VER_VENTAS);
+    const puedeVerInformes = tienePermiso(PERMISSIONS.VER_INFORMES);
+    const puedeGestionarUsuarios = tienePermiso(PERMISSIONS.GESTIONAR_USUARIOS);
 
     // Dropdown: Tabla General + Almacén
-    if (tienePermiso(PERMISSIONS.VER_TABLA_GENERAL) || tienePermiso(PERMISSIONS.VER_ALMACEN)) {
+    if (puedeVerTablaGeneral && puedeVerAlmacen) {
       items.push({
         pestana: 'dropdown_tg',
         texto: '📊 TABLA GENERAL ▾',
@@ -1266,10 +1280,14 @@ const laptopsFiltradas = laptops.filter(lap => {
         estilo: 'dropdown-tg',
         style: { border: '1px solid rgba(0, 255, 255, 0.4)', whiteSpace: 'nowrap', '--color-activo': '#10b981' }
       });
+    } else if (puedeVerTablaGeneral) {
+      items.push({ pestana: 'excel_interno', texto: '📊 TABLA GENERAL', style: { border: '1px solid rgba(0, 255, 255, 0.4)', whiteSpace: 'nowrap', '--color-activo': '#10b981' } });
+    } else if (puedeVerAlmacen) {
+      items.push({ pestana: 'almacen', texto: '📖 ALMACÉN', style: { border: '1px solid rgba(0, 255, 255, 0.4)', whiteSpace: 'nowrap', '--color-activo': '#10b981' } });
     }
 
     // Dropdown: Salidas + Ventas
-    if (tienePermiso(PERMISSIONS.VER_DESPACHOS) || tienePermiso(PERMISSIONS.VER_VENTAS)) {
+    if (puedeVerDespachos && puedeVerVentas) {
       items.push({
         pestana: 'dropdown_salidas',
         texto: '🚚 SALIDAS ▾',
@@ -1277,6 +1295,10 @@ const laptopsFiltradas = laptops.filter(lap => {
         estilo: 'dropdown-salidas',
         style: { border: '1px solid rgba(59, 130, 246, 0.5)', whiteSpace: 'nowrap', '--color-activo': '#3b82f6' }
       });
+    } else if (puedeVerDespachos) {
+      items.push({ pestana: 'despachos', texto: '🚚 SALIDAS', style: { border: '1px solid rgba(59, 130, 246, 0.5)', whiteSpace: 'nowrap', '--color-activo': '#3b82f6' } });
+    } else if (puedeVerVentas) {
+      items.push({ pestana: 'ventas', texto: '💰 VENTAS', style: { border: '1px solid rgba(59, 130, 246, 0.5)', whiteSpace: 'nowrap', '--color-activo': '#3b82f6' } });
     }
 
     if (tienePermiso(PERMISSIONS.REGISTRAR)) {
@@ -1284,7 +1306,7 @@ const laptopsFiltradas = laptops.filter(lap => {
     }
 
     // Dropdown: Informes + Usuarios
-    if (tienePermiso(PERMISSIONS.VER_INFORMES) || tienePermiso(PERMISSIONS.GESTIONAR_USUARIOS)) {
+    if (puedeVerInformes && puedeGestionarUsuarios) {
       items.push({
         pestana: 'dropdown_informes',
         texto: '📧 INFORMES ▾',
@@ -1292,6 +1314,10 @@ const laptopsFiltradas = laptops.filter(lap => {
         estilo: 'dropdown-informes',
         style: { border: '1px solid rgba(0, 255, 127, 0.5)', whiteSpace: 'nowrap', '--color-activo': '#3b82f6' }
       });
+    } else if (puedeVerInformes) {
+      items.push({ pestana: 'informes', texto: '📧 INFORMES', style: { border: '1px solid rgba(0, 255, 127, 0.5)', whiteSpace: 'nowrap', '--color-activo': '#3b82f6' } });
+    } else if (puedeGestionarUsuarios) {
+      items.push({ pestana: 'gestion_usuarios', texto: '👤 USUARIOS', style: { border: '1px solid rgba(0, 255, 127, 0.5)', whiteSpace: 'nowrap', '--color-activo': '#3b82f6' } });
     }
     if (tienePermiso(PERMISSIONS.VER_ALMACENES)) {
       items.push({ pestana: 'almacenes', texto: '📦 IMPORTACION', style: { border: '1px solid rgba(59, 130, 246, 0.5)', whiteSpace: 'nowrap', '--color-activo': '#3b82f6' } });
@@ -1960,22 +1986,6 @@ if (!autenticado) {
                         ? ['despachos', 'ventas'].includes(pestanaActual)
                         : ['informes', 'gestion_usuarios'].includes(pestanaActual);
 
-                    const toggleDropdown = () => {
-                      if (item.estilo === 'dropdown-tg') {
-                        setDropdownTGAbierto(prev => !prev);
-                        setDropdownSalidasAbierto(false);
-                        setDropdownInformesAbierto(false);
-                      } else if (item.estilo === 'dropdown-salidas') {
-                        setDropdownSalidasAbierto(prev => !prev);
-                        setDropdownTGAbierto(false);
-                        setDropdownInformesAbierto(false);
-                      } else {
-                        setDropdownInformesAbierto(prev => !prev);
-                        setDropdownTGAbierto(false);
-                        setDropdownSalidasAbierto(false);
-                      }
-                    };
-
                     // Texto dinámico del botón padre según selección activa
                     let textoPadre = item.texto;
                     if (item.estilo === 'dropdown-tg') {
@@ -1990,12 +2000,23 @@ if (!autenticado) {
                     }
 
                     return (
-                      <div key={item.pestana} style={{ position: 'relative', display: 'inline-block' }}>
+                      <div
+                        key={item.pestana}
+                        className="nav-dropdown"
+                        style={{ position: 'relative', display: 'inline-block' }}
+                        onMouseEnter={() => abrirDropdownNav(item.estilo)}
+                        onMouseLeave={() => {
+                          setDropdownTGAbierto(false);
+                          setDropdownSalidasAbierto(false);
+                          setDropdownInformesAbierto(false);
+                        }}
+                      >
                         <button
                           key={item.pestana + '-btn'}
                           type="button"
                           className={`nav-btn ${isActive ? 'active' : ''} ${item.className || ''} ${isOpen ? 'dropdown-open' : ''}`}
-                          onMouseDown={(e) => { e.stopPropagation(); toggleDropdown(); }}
+                          onMouseDown={(e) => { e.stopPropagation(); }}
+                          onClick={() => abrirDropdownNav(item.estilo)}
                           style={item.style}
                         >
                           {textoPadre}
@@ -2121,7 +2142,7 @@ if (!autenticado) {
 
             {/* Botón de Salida */}
             <div className="exit-section">
-              <button className="btn-exit" onClick={handleLogout} style={{ border: '1px solid rgba(239, 68, 68, 0.6)', boxShadow: '0 0 10px rgba(239, 68, 68, 0.3)', padding: '8px 15px', fontWeight: 'bold' }}>
+              <button className="btn-exit" onClick={handleLogout}>
                 🚪 SALIR
               </button>
             </div>
@@ -2130,7 +2151,7 @@ if (!autenticado) {
 
       <main className="main-content">
         {/* VISTA ALMACÉN */}
-        {pestanaActual === 'almacen' && (
+        {pestanaActual === 'almacen' && tienePermiso(PERMISSIONS.VER_ALMACEN) && (
           <div className="inventory-view fade-in">
             
             {/* === BLOQUE DE TOTALES (VISIBILIDAD POR PERMISO) === */}
@@ -2237,26 +2258,8 @@ if (!autenticado) {
                 <button className="btn-show-all" onClick={manejarVerTodo}>📋 VER TODO</button>
                 {tienePermiso(PERMISSIONS.FORMATEAR_INVENTARIO) && (
                   <button
-                    className="btn-show-all"
+                    className="btn-show-all btn-format-inventory"
                     onClick={() => setMostrarModalFormateo(true)}
-                    style={{ 
-                      background: '#ef4444', 
-                      color: 'white', 
-                      border: 'none', 
-                      boxShadow: '0 0 10px rgba(239, 68, 68, 0.3)',
-                      transition: 'all 0.3s ease-in-out',
-                      transform: 'scale(1)'
-                    }}
-                    onMouseOver={(e) => {
-                        e.currentTarget.style.background = '#d03030';
-                        e.currentTarget.style.boxShadow = '0 0 15px rgba(239, 68, 68, 0.6)';
-                        e.currentTarget.style.transform = 'scale(1.05)';
-                    }}
-                    onMouseOut={(e) => {
-                        e.currentTarget.style.background = '#ef4444';
-                        e.currentTarget.style.boxShadow = '0 0 10px rgba(239, 68, 68, 0.3)';
-                        e.currentTarget.style.transform = 'scale(1)';
-                    }}
                   >
                     🗑️ FORMATEAR
                   </button>
@@ -2290,7 +2293,7 @@ if (!autenticado) {
           </div>
         )}
 
-        {pestanaActual === 'informes' && (
+        {pestanaActual === 'informes' && tienePermiso(PERMISSIONS.VER_INFORMES) && (
           <div className="animacion-entrada-seccion">
             <PanelInformes 
               laptops={laptops} 
@@ -2323,7 +2326,7 @@ if (!autenticado) {
           />
         )}
 
-        {pestanaActual === 'ventas' && (
+        {pestanaActual === 'ventas' && tienePermiso(PERMISSIONS.VER_VENTAS) && (
           <VentasView 
             laptops={laptops}
             busqueda={busqueda}
@@ -2365,8 +2368,11 @@ if (!autenticado) {
           />
         )}
 
-        {pestanaActual === 'excel_interno' && (
+        {pestanaActual === 'excel_interno' && tienePermiso(PERMISSIONS.VER_TABLA_GENERAL) && (
           <div className="fade-in table-wrapper-global">
+            <h2 style={{ color: '#f8fafc', fontSize: '1.6rem', fontWeight: 700, margin: '0 0 12px 4px' }}>
+              {usuarioLogueado?.rol === 'vendedor' ? '🚀 Panel de Ventas Leonidas' : '📊 TABLA GENERAL'}
+            </h2>
             {/* Controles de filtro para Tabla General */}
             <div className="search-container-modern flex-mobile-stack" style={{ background: 'transparent', border: 'none', boxShadow: 'none', padding: 0, marginBottom: '15px' }}>
               {/* --- BUSCADOR --- */}
@@ -2415,32 +2421,6 @@ if (!autenticado) {
               <div className="filter-controls" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                
                 <button className="btn-show-all" onClick={manejarVerTodo}>📋 VER TODO</button>
-                {tienePermiso(PERMISSIONS.FORMATEAR_INVENTARIO) && (
-                  <button
-                    className="btn-show-all"
-                    onClick={() => setMostrarModalFormateo(true)}
-                    style={{ 
-                      background: '#ef4444', 
-                      color: 'white', 
-                      border: 'none', 
-                      boxShadow: '0 0 10px rgba(239, 68, 68, 0.3)',
-                      transition: 'all 0.3s ease-in-out',
-                      transform: 'scale(1)'
-                    }}
-                    onMouseOver={(e) => {
-                        e.currentTarget.style.background = '#d03030';
-                        e.currentTarget.style.boxShadow = '0 0 15px rgba(239, 68, 68, 0.6)';
-                        e.currentTarget.style.transform = 'scale(1.05)';
-                    }}
-                    onMouseOut={(e) => {
-                        e.currentTarget.style.background = '#ef4444';
-                        e.currentTarget.style.boxShadow = '0 0 10px rgba(239, 68, 68, 0.3)';
-                        e.currentTarget.style.transform = 'scale(1)';
-                    }}
-                  >
-                    🗑️ FORMATEAR
-                  </button>
-                )}
               </div>
             </div>
             <HojaReportes 
@@ -2453,6 +2433,9 @@ if (!autenticado) {
               eliminarProducto={manejarEliminar}
               tienePermiso={tienePermiso}
               iniciarEscaneo={iniciarEscaneo}
+              puedeFormatear={tienePermiso(PERMISSIONS.FORMATEAR_INVENTARIO)}
+              abrirModalFormateo={() => setMostrarModalFormateo(true)}
+              resetFiltersSignal={resetTablaGeneralSignal}
             />
           </div>
         )}
@@ -2466,7 +2449,7 @@ if (!autenticado) {
           />
         )}
 
-        {pestanaActual === 'despachos' && (
+        {pestanaActual === 'despachos' && tienePermiso(PERMISSIONS.VER_DESPACHOS) && (
           <DespachosView 
             laptops={laptops}
             usuarioLogueado={usuarioLogueado}

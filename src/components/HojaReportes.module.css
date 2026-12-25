@@ -10,8 +10,9 @@
 
 .reportesHeader {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
+    justify-content: flex-start;
+    align-items: flex-end;
+    gap: 12px;
     margin-bottom: 5px !important; /* <--- Espacio mínimo antes de los botones */
     margin-bottom: 0px;
 }
@@ -22,6 +23,44 @@
     font-weight: 700;
     margin: 0 !important;   /* <--- Quitamos el margen del texto */
     padding-top: 10px;      /* Controlamos el aire manualmente */
+}
+
+/* Filtros técnicos compactos y en una sola fila en Tabla General. */
+.filtrosTecnicos {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.campoFiltroTecnico {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 112px;
+    min-width: 0;
+}
+
+.campoFiltroTecnico label {
+    color: #cbd5e1;
+    font-size: 11px;
+    line-height: 14px;
+    white-space: nowrap;
+}
+
+.selectFiltroTecnico {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    padding: 0 24px 0 10px;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    background-color: #0f172a;
+    color: #f8fafc;
+    font-size: 12px;
+    cursor: pointer;
 }
 
 /* --- FILTROS E INPUTS --- */
@@ -57,10 +96,10 @@
 }
 
 .btnExcel {
-    background-color: #16a34a;
-    color: white;
-    border: none;
-    padding: 8px 35px;
+    background-color: #0f172a;
+    color: #4ade80;
+    border: 1px solid #16a34a;
+    padding: 8px 18px;
     border-radius: 8px;
     font-weight: bold;
     font-size: 14px;
@@ -69,32 +108,111 @@
 }
 
 .btnExcel:hover {
-    background-color: #15803d;
+    background-color: #172338;
+    border-color: #22c55e;
 }
 
 /* --- TABS DE ESTADO --- */
-.estadoTabs {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 16px;
-    background: rgba(30, 41, 59, 0.3);
-    padding: 8px;
-    border-radius: 12px;
-    width: fit-content;
+.selectorEstadoWrap {
+    position: relative;
+    flex: 0 0 auto;
 }
 
-.estadoTabs button {
-    background: transparent;
-    color: #94a3b8;
-    border: none;
-    padding: 8px 16px;
+.accionesFilaFiltros {
+    position: relative;
+    top: 15px;
+}
+
+.selectorEstadoBoton {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-width: 205px;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid #334155;
     border-radius: 8px;
-    font-size: 13px;
-    font-weight: bold;
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
     cursor: pointer;
 }
 
-.estadoTabs button.active { background: #f8fafc; color: #0f172a; }
+.selectorEstadoBoton:hover {
+    border-color: #64748b;
+    background: #263449;
+}
+
+.cerrarMenuEstado {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+}
+
+.menuEstados {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 9999;
+    min-width: 230px;
+    padding: 5px;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    background: #0f172a;
+    box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.75);
+}
+
+.opcionEstado {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.opcionEstado:hover,
+.opcionEstadoActiva {
+    background: rgba(56, 189, 248, 0.14);
+    color: #f8fafc;
+}
+
+.conteoEstado {
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+}
+
+.btnFormatearFila {
+    height: 40px;
+    padding: 0 14px;
+    border: 1px solid rgba(239, 68, 68, 0.7);
+    border-radius: 8px;
+    background: #0f172a;
+    color: #f87171;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.btnFormatearFila:hover {
+    background: #172338;
+    border-color: #ef4444;
+    color: #fca5a5;
+}
 
 /* --- TABLA DISEÑO SLIM PERO LEGIBLE --- */
 .tableWrapper {
@@ -737,6 +855,19 @@
     gap: 10px;
   }
 
+  .accionesFilaFiltros {
+    top: 0;
+  }
+
+  .filtrosTecnicos {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .campoFiltroTecnico {
+    flex: 1 1 105px;
+  }
+
   .reportesControls {
     display: grid !important;
     grid-template-columns: 1fr 1fr; /* El buscador arriba y botones/fecha abajo */
@@ -767,7 +898,7 @@
 
 .tarjetaAnual {
   background: linear-gradient(145deg, #1e293b, #0f172a);
-  padding: 10px 15px;
+  padding: 8px 15px;
   border-radius: 16px;
   position: relative;
   overflow: hidden;
@@ -797,7 +928,7 @@
   color: #94a3b8;
   font-weight: 700;
   letter-spacing: 1px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
   text-transform: uppercase;
 }
 

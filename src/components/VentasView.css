@@ -184,6 +184,207 @@
   outline: none;
   font-family: inherit;
 }
+
+/* La fila de Gestión de Ventas comparte controles compactos; su buscador conserva su ancho. */
+.header-controls-ventas.gestion-ventas-controls {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gestion-ventas-acciones,
+.gestion-ventas-filtros {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.gestion-ventas-acciones {
+  flex: 0 0 auto;
+}
+
+.gestion-ventas-controls .btn-excel-download,
+.gestion-ventas-controls .btn-ver-todo-ventas {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 138px;
+  width: 138px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  gap: 6px;
+}
+
+.gestion-ventas-controls .btn-excel-download {
+  border: 1px solid #16a34a;
+  background: #0f172a;
+  color: #4ade80;
+  box-shadow: none;
+}
+
+.gestion-ventas-controls .btn-excel-download:hover {
+  transform: none;
+  border-color: #22c55e;
+  background: #172338;
+  box-shadow: none;
+}
+
+.gestion-ventas-controls .btn-ver-todo-ventas {
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #cbd5e1;
+}
+
+.gestion-ventas-controls .btn-ver-todo-ventas:hover {
+  border-color: #64748b;
+  background: #172338;
+  color: #f8fafc;
+  transform: none;
+}
+
+.gestion-ventas-controls .select-filtro-ventas,
+.gestion-ventas-controls .input-calendar-ventas {
+  box-sizing: border-box;
+  height: 36px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.gestion-ventas-controls .select-filtro-ventas {
+  min-width: 170px;
+  padding-left: 10px;
+  padding-right: 28px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
+@media (max-width: 768px) {
+  .gestion-ventas-acciones,
+  .gestion-ventas-filtros {
+    flex-grow: 0;
+    min-width: 0;
+  }
+
+  .gestion-ventas-controls .btn-excel-download,
+  .gestion-ventas-controls .btn-ver-todo-ventas {
+    flex-grow: 0;
+    min-width: 138px;
+  }
+
+  .gestion-ventas-controls .select-filtro-ventas,
+  .gestion-ventas-controls .input-calendar-ventas {
+    flex-grow: 0;
+  }
+}
+
+/* Barra compacta y uniforme exclusiva para Historial de Salidas. */
+.header-controls-ventas.historial-salidas-controls {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.historial-salidas-controls > button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 138px;
+  width: 138px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  gap: 6px;
+}
+
+.historial-btn-eliminar {
+  border: 1px solid rgba(239, 68, 68, 0.65);
+  background: #0f172a;
+  color: #f87171;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.historial-btn-eliminar.activo {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+
+.historial-salidas-controls > .btn-ver-todo-ventas {
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #cbd5e1;
+}
+
+.historial-salidas-controls > .btn-ver-todo-ventas:hover {
+  background: #172338;
+  border-color: #64748b;
+  color: #f8fafc;
+}
+
+.historial-salidas-controls > .historial-btn-rapida {
+  border: 1px solid #10b981;
+  background: #0f172a;
+  color: #34d399;
+}
+
+.historial-salidas-controls > .historial-btn-rapida:hover {
+  background: #172338;
+  border-color: #34d399;
+  color: #6ee7b7;
+}
+
+.historial-salidas-controls > .historial-btn-descargar {
+  border: 1px solid #16a34a;
+  background: #0f172a;
+  color: #4ade80;
+  box-shadow: none;
+  letter-spacing: 0;
+}
+
+.historial-salidas-controls > .historial-btn-descargar:hover {
+  background: #172338;
+  border-color: #22c55e;
+  box-shadow: none;
+  transform: none;
+}
+
+.historial-salidas-controls > .input-calendar-ventas {
+  box-sizing: border-box;
+  height: 36px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+@media (max-width: 768px) {
+  .historial-salidas-controls > button {
+    flex-grow: 0;
+    min-width: 138px;
+  }
+
+  .historial-salidas-controls > .input-calendar-ventas {
+    flex-grow: 0;
+  }
+}
 /* ============================================================
    ESTADÍSTICAS Y TABLA
    ============================================================ */

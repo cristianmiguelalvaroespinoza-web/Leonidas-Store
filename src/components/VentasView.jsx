@@ -530,13 +530,19 @@ const VentasView = ({
         <div className="header-title-ventas">
           <h2 style={{ color: '#fff', margin: 0 }}>💼 GESTIÓN DE VENTAS</h2>
         </div>
-        <div className="header-controls-ventas mobile-stack">
-          <div className="header-top-group">
+        <div className="header-controls-ventas mobile-stack gestion-ventas-controls">
+          <div className="gestion-ventas-acciones">
+            <button
+              onClick={descargarExcelVentas}
+              className="btn-excel-download"
+            >
+              <FileDown size={16} /> Descargar ({ventasOrdenadas.length})
+            </button>
             <button className="btn-ver-todo-ventas" onClick={limpiarFiltros}>
               <RotateCcw size={16} /> Ver Todo
             </button>
-
-            {/* --- FILTROS MOVIDOS DESDE ALMACENTABLA --- */}
+          </div>
+          <div className="gestion-ventas-filtros">
             <select 
               value={filtroVendedor}
               onChange={(e) => setFiltroVendedor(e.target.value)}
@@ -550,15 +556,6 @@ const VentasView = ({
               <option value="JEFE">🏢 General</option>
               <option value="PERSONAL ADMINISTRADOR">Administrador</option>
             </select>
-          </div>
-
-          <div className="header-bottom-group">
-            <button 
-              onClick={descargarExcelVentas}
-              className="btn-excel-download" 
-            >
-              <FileDown size={16} /> Descargar ({ventasOrdenadas.length})
-            </button>
             <input
               type="date"
               value={filtroFecha}

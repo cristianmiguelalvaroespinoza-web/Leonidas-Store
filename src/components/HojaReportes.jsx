@@ -146,7 +146,7 @@ const etiquetaUsuarioAuditoria = (item) => {
   return alias ? nombreVendedorVisible(alias) : '—';
 };
 
-const HojaReportes = ({ laptops, usuarioLogueado, activarEdicion, setModalImagen, fechaFiltro, setFechaFiltro, tienePermiso, iniciarEscaneo }) => {
+const HojaReportes = ({ laptops, usuarioLogueado, activarEdicion, setModalImagen, fechaFiltro, setFechaFiltro, tienePermiso, iniciarEscaneo, puedeFormatear, abrirModalFormateo, resetFiltersSignal }) => {
   const [busqueda, setBusqueda] = useState("");
   const [filtroEstado, setFiltroEstado] = useState('TODOS');
   
@@ -159,6 +159,18 @@ const HojaReportes = ({ laptops, usuarioLogueado, activarEdicion, setModalImagen
   const [filtroProcesador, setFiltroProcesador] = useState('TODOS');
   const [filtroRam, setFiltroRam] = useState('TODOS');
   const [filtroAlmacenamiento, setFiltroAlmacenamiento] = useState('TODOS');
+
+  useEffect(() => {
+    if (!resetFiltersSignal) return;
+    setBusqueda('');
+    setFiltroEstado('TODOS');
+    setFiltroVendedor('TODOS');
+    setFiltroLote('TODOS');
+    setFiltroTiempo('TODAS');
+    setFiltroProcesador('TODOS');
+    setFiltroRam('TODOS');
+    setFiltroAlmacenamiento('TODOS');
+  }, [resetFiltersSignal]);
 
 const [diasExpandidos, setDiasExpandidos] = useState({});
 
@@ -301,6 +313,7 @@ const toggleModelo = (clave) => {
 
   // Dropdown del botón Excel
   const [menuExcelAbierto, setMenuExcelAbierto] = useState(false);
+  const [menuEstadoAbierto, setMenuEstadoAbierto] = useState(false);
   // Modal de auditoría
   const [modalAuditoria, setModalAuditoria] = useState(false);
   const [arrastrandoArchivo, setArrastrandoArchivo] = useState(false);
@@ -1750,6 +1763,14 @@ const toggleModelo = (clave) => {
     return tienePermiso && tienePermiso('ELIMINAR_REGISTRO');
   };
 
+  const opcionesEstado = [
+    { valor: 'TODOS', etiqueta: 'TODOS', icono: '📋', cantidad: laptopsPorAmbito.length },
+    { valor: 'STOCK', etiqueta: 'STOCK', icono: '🟢', cantidad: laptopsPorAmbito.filter(l => (l.estado || 'STOCK').toUpperCase().trim() === 'STOCK').length },
+    { valor: 'VENDIDO', etiqueta: 'VENDIDOS / SALIDA', icono: '🔴', cantidad: laptopsPorAmbito.filter(l => (l.estado || '').toUpperCase().trim() === 'VENDIDO').length },
+    { valor: 'PENDIENTE', etiqueta: 'EN REPARACIÓN', icono: '🛠️', cantidad: laptopsPorAmbito.filter(l => esReparacion(l.estado)).length },
+  ];
+  const estadoSeleccionado = opcionesEstado.find(opcion => opcion.valor === filtroEstado) || opcionesEstado[0];
+
   return (
     <div className={styles.reportesContainer}>
       
@@ -1810,11 +1831,7 @@ const toggleModelo = (clave) => {
       )}
 
       <div className={styles.reportesHeader}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-            <h2 className={styles.reportesTitle} style={{ margin: 0 }}>
-            {esVendedor ? "🚀 Panel de Ventas Leonidas" : "📊 TABLA GENERAL"}
-            </h2>
-
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '20px' }}>
             {/* --- SELECTOR DE VENDEDOR (ESTILO ALINEADO) --- */}
             <select 
                 value={filtroVendedor}
@@ -1933,25 +1950,6 @@ const toggleModelo = (clave) => {
           {/* Se eliminó el selector de fecha de esta fila (el calendario blanco):
               el filtro por fecha ahora vive solo en el desplegable "TODAS LAS
               FECHAS / ELEGIR DIA" de la fila de pestañas. */}
-          <button
-            onClick={limpiarFiltros}
-            className={styles.btnVerTodo}
-            title={filtroLote !== 'TODOS' ? `Quitar filtro de lote ${filtroLote}` : 'Limpiar todos los filtros'}
-            style={{
-              padding: '0 15px',
-              backgroundColor: '#334155',
-              color: 'white',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontSize: '12px',
-              fontWeight: '600',
-              height: '40px'
-            }}
-          >
-            👁️ Ver Todo
-          </button>
-
           {!esVendedor && (
             /* ============ DROPDOWN BUTTON "Excel ▾" ============
                1) Exportar Tabla a Excel  2) Auditar/Conciliar  3) Ver Duplicados */
@@ -2014,20 +2012,47 @@ const toggleModelo = (clave) => {
       </div>
 
     {/* --- CONTENEDOR FLEX PARA ALINEAR PESTAÑAS Y SELECTOR --- */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '20px', marginBottom: '15px' }}>
+      <div className={styles.accionesFilaFiltros} style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '15px' }}>
         
         {/* Pestañas originales */}
-        <div className={styles.estadoTabs} style={{ margin: 0 }}>
-          <button onClick={() => setFiltroEstado('TODOS')} className={filtroEstado === 'TODOS' ? styles.active : ''}>📋 TODOS ({laptopsPorAmbito.length})</button>
-          <button onClick={() => setFiltroEstado('STOCK')} className={filtroEstado === 'STOCK' ? `${styles.active} ${styles.stock}` : ''}>🟢 STOCK ({laptopsPorAmbito.filter(l => (l.estado || 'STOCK').toUpperCase().trim() === 'STOCK').length})</button>
-          <button onClick={() => setFiltroEstado('VENDIDO')} className={filtroEstado === 'VENDIDO' ? `${styles.active} ${styles.vendido}` : ''}>🔴 VENDIDOS / SALIDA ({laptopsPorAmbito.filter(l => (l.estado || '').toUpperCase().trim() === 'VENDIDO').length})</button>
-          <button onClick={() => setFiltroEstado('PENDIENTE')} className={filtroEstado === 'PENDIENTE' ? `${styles.active} ${styles.pendiente}` : ''}>
-            🛠️ EN REPARACIÓN ({laptopsPorAmbito.filter(l => esReparacion(l.estado)).length})
+        <div className={styles.selectorEstadoWrap}>
+          <button
+            type="button"
+            className={styles.selectorEstadoBoton}
+            onClick={() => setMenuEstadoAbierto(abierto => !abierto)}
+            aria-haspopup="menu"
+            aria-expanded={menuEstadoAbierto}
+          >
+            <span>{estadoSeleccionado.icono} {estadoSeleccionado.etiqueta} ({estadoSeleccionado.cantidad})</span>
+            <ChevronDown size={16} style={{ transform: menuEstadoAbierto ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
           </button>
+          {menuEstadoAbierto && (
+            <>
+              <div className={styles.cerrarMenuEstado} onClick={() => setMenuEstadoAbierto(false)} />
+              <div className={styles.menuEstados} role="menu">
+                {opcionesEstado.map(opcion => (
+                  <button
+                    key={opcion.valor}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={filtroEstado === opcion.valor}
+                    className={`${styles.opcionEstado} ${filtroEstado === opcion.valor ? styles.opcionEstadoActiva : ''}`}
+                    onClick={() => {
+                      setFiltroEstado(opcion.valor);
+                      setMenuEstadoAbierto(false);
+                    }}
+                  >
+                    <span>{opcion.icono} {opcion.etiqueta}</span>
+                    <span className={styles.conteoEstado}>{opcion.cantidad}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
 
        {/* --- CONTENEDOR: SELECTOR + MINI CALENDARIO DE MESES --- */}
-      <div style={{ display: 'flex', gap: '10px' }}>
+      <div style={{ display: 'flex', gap: '6px' }}>
         
         {/* 1. SELECTOR PRINCIPAL */}
         <select 
@@ -2113,8 +2138,15 @@ const toggleModelo = (clave) => {
             >
               {modoEdicion ? '✖️ Cancelar Edición' : '✏️ Edición Masiva'}
             </button>
-
-
+            {puedeFormatear && (
+              <button
+                type="button"
+                className={styles.btnFormatearFila}
+                onClick={abrirModalFormateo}
+              >
+                🗑️ FORMATEAR
+              </button>
+            )}
         </>)}
       </div>
       </div>

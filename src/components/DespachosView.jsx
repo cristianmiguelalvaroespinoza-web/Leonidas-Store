@@ -1474,41 +1474,29 @@ const handlePrecioChange = async (id, nuevoPrecio) => {
   return (
     <div className="ventas-view-container fade-in">
       <div className="section-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+        <div className="header-title-ventas">
           <h2 style={{ color: '#fff', margin: 0 }}>📦 HISTORIAL DE SALIDAS</h2>
-          <button
-              onClick={() => setModoEliminar(!modoEliminar)}
-              style={{
-                  background: modoEliminar ? '#ef4444' : '#475569',
-                  color: 'white',
-                  border: 'none',
-                  padding: '8px 15px',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  fontWeight: 'bold',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px'
-              }}
-          >
-              <Trash2 size={16} />
-              {modoEliminar ? 'Cancelar' : 'Eliminar Salida'}
-          </button>
         </div>
-        <div className="header-controls-ventas mobile-stack">
+        <div className="header-controls-ventas mobile-stack historial-salidas-controls">
+          <button
+            className={`historial-btn-eliminar ${modoEliminar ? 'activo' : ''}`}
+            onClick={() => setModoEliminar(!modoEliminar)}
+          >
+            <Trash2 size={14} />
+            {modoEliminar ? 'Cancelar' : 'Eliminar Salida'}
+          </button>
           <button className="btn-ver-todo-ventas" onClick={limpiarFiltros}>
             <RotateCcw size={16} /> Ver Todo
           </button>
           <button
-            className="btn-ver-todo-ventas"
+            className="btn-ver-todo-ventas historial-btn-rapida"
             onClick={() => setMostrarModalVentaRapida(true)}
-            style={{ background: '#00ff7f', color: '#0f172a', borderColor: '#00ff7f' }}
           >
             <PlusCircle size={16} /> Salida Rápida
           </button>
           <button
             onClick={descargarExcelSalidas}
-            className="btn-excel-download"
+            className="btn-excel-download historial-btn-descargar"
           >
             <FileDown size={16} /> Descargar Excel
           </button>

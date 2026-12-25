@@ -1,6 +1,7 @@
 {
   "hosting": {
     "public": "dist",
+    "site": "finpro-store",
     "ignore": [
       "firebase.json",
       "**/.*",

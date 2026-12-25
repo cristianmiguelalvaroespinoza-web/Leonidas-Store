@@ -394,7 +394,7 @@ body {
   border-radius: 8px;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
   z-index: 50;
-  margin-top: 6px;
+  margin-top: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -733,6 +733,21 @@ input:-webkit-autofill {
 
 .btn-exit:hover::before {
     transform: translateX(-3px); /* Pequeña animación al pasar el mouse */
+}
+
+.btn-exit {
+    background: #0f172a !important;
+    color: #f87171 !important;
+    border-color: rgba(239, 68, 68, 0.65) !important;
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.12) !important;
+}
+
+.btn-exit:hover {
+    background: #172338 !important;
+    color: #fca5a5 !important;
+    border-color: #ef4444 !important;
+    box-shadow: 0 8px 20px rgba(239, 68, 68, 0.24) !important;
+    filter: none;
 }
 
 /* 2. Labels (Nombres de los campos) */
@@ -1091,6 +1106,20 @@ main {
     border-color: var(--indigo);
     color: white;
     box-shadow: 0 0 15px rgba(99, 102, 241, 0.2);
+}
+
+.btn-show-all.btn-format-inventory {
+    background: #0f172a !important;
+    color: #f87171 !important;
+    border: 1px solid rgba(239, 68, 68, 0.7) !important;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.12) !important;
+}
+
+.btn-show-all.btn-format-inventory:hover {
+    background: #172338 !important;
+    color: #fca5a5 !important;
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 14px rgba(239, 68, 68, 0.24) !important;
 }
 
 .btn-show-all::before {
