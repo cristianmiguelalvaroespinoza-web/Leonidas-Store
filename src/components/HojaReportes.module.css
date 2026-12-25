@@ -652,19 +652,6 @@
         right: 12px;
         max-width: none;
     }
-
-    /* 4. Filtros técnicos: apilar en una columna y que los selects ocupen el ancho */
-    .filtrosTecnicos {
-        flex-direction: column !important;
-        align-items: stretch !important;
-    }
-    .filtrosTecnicos .campoFiltroTecnico {
-        width: 100%;
-    }
-    .filtrosTecnicos .selectFiltroTecnico {
-        width: 100% !important;
-        min-width: auto !important;
-    }
 }
 
 /* ============================================================
@@ -739,64 +726,6 @@
 
 .popoverCerrar:hover {
     color: #e2e8f0;
-}
-
-/* ============================================================
-   🔽 FILTROS TÉCNICOS DEBAJO DE "📊 TABLA GENERAL"
-   PROCESADOR / RAM / ALMACENAMIENTO
-   ============================================================ */
-.filtrosTecnicos {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-    align-items: center;
-    margin: 10px 0 14px 0;
-}
-
-.campoFiltroTecnico {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-
-.campoFiltroTecnico label {
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-    color: #94a3b8;
-    display: block;
-    margin-bottom: 2px;
-}
-
-.selectFiltroTecnico {
-    background: #0f172a;
-    border: 1px solid #334155;
-    color: #ffffff;
-    border-radius: 8px;
-    padding: 0 30px 0 10px;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-    outline: none;
-    height: 40px;
-    min-width: 150px;
-    text-transform: uppercase;
-    appearance: none;
-    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
-    background-repeat: no-repeat;
-    background-position: right 10px center;
-    background-size: 14px;
-    transition: border-color 0.2s ease;
-}
-
-.selectFiltroTecnico:focus {
-    border-color: #38bdf8;
-}
-
-.selectFiltroTecnico option {
-    background-color: #0f172a;
-    color: #ffffff;
 }
 
 /* HojaReportes.module.css */
