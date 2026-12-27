@@ -898,13 +898,17 @@
 
 .tarjetaAnual {
   background: linear-gradient(145deg, #1e293b, #0f172a);
-  padding: 8px 15px;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 5px 12px;
   border-radius: 16px;
   position: relative;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.05);
   box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
   transition: transform 0.2s ease;
+  display: flex;
+  align-items: center;
 }
 
 .tarjetaAnual:hover {
@@ -922,24 +926,37 @@
   background: var(--color-borde);
 }
 
-.infoTarjeta span {
+.infoTarjeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.infoTarjeta > span {
   display: block;
-  font-size: 12px;
+  min-width: 0;
+  margin: 0;
+  font-size: 10px;
   color: #94a3b8;
   font-weight: 700;
-  letter-spacing: 1px;
-  margin-bottom: 10px;
+  letter-spacing: 0.7px;
+  line-height: 1.15;
   text-transform: uppercase;
 }
 
 .valorContainer {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
 .infoTarjeta h3 {
-  font-size: 32px;
+  font-size: 22px;
+  line-height: 1;
   margin: 0;
   color: #ffffff;
   font-weight: 800;
@@ -947,9 +964,14 @@
 }
 
 .unidad {
-  font-size: 14px;
+  display: inline !important;
+  margin: 0 !important;
+  font-size: 10px !important;
   color: #64748b;
   font-weight: 600;
+  letter-spacing: 0 !important;
+  line-height: 1 !important;
+  text-transform: none !important;
 }
 
 /* Responsivo */
