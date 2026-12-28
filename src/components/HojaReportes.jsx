@@ -160,6 +160,10 @@ const HojaReportes = ({ laptops, usuarioLogueado, activarEdicion, setModalImagen
   const [filtroRam, setFiltroRam] = useState('TODOS');
   const [filtroAlmacenamiento, setFiltroAlmacenamiento] = useState('TODOS');
 
+  // --- POPOVER DE FILTRO RÁPIDO DE CARACTERÍSTICAS (clic en la fila de la tabla) ---
+  const [filtroPopover, setFiltroPopover] = useState(null); // { x, y, item }
+  const refFiltroPopover = useRef(null);
+
   useEffect(() => {
     if (!resetFiltersSignal) return;
     setBusqueda('');
@@ -251,6 +255,33 @@ const [diasExpandidos, setDiasExpandidos] = useState({});
   const cerrarComentarioHover = () => {
     if (!comentarioCerradoPorClick.current) setComentarioHover(null);
   };
+
+  // --- FILTRO RÁPIDO DESDE LA FILA: clic en CARACTERÍSTICAS abre desplegable con (PROC / RAM / DISCO) ---
+  const abrirFiltroCaracteristicas = (evento, item) => {
+    const celda = evento.currentTarget;
+    const rect = celda.getBoundingClientRect();
+    setComentarioHover(null);
+    setComentarioFijado(null);
+    setFiltroPopover({
+      x: Math.max(10, rect.left),
+      y: rect.bottom + 6,
+      item
+    });
+  };
+
+  const cerrarFiltroPopover = () => setFiltroPopover(null);
+
+  // Cierra el popover de filtro rápido si se hace clic fuera de él
+  useEffect(() => {
+    if (!filtroPopover) return;
+    const manejarClickFuera = (e) => {
+      if (refFiltroPopover.current && !refFiltroPopover.current.contains(e.target)) {
+        setFiltroPopover(null);
+      }
+    };
+    document.addEventListener('mousedown', manejarClickFuera);
+    return () => document.removeEventListener('mousedown', manejarClickFuera);
+  }, [filtroPopover]);
 
 const toggleModelo = (clave) => {
   setModelosExpandidos(prev => ({ ...prev, [clave]: !prev[clave] }));
@@ -1328,54 +1359,27 @@ const toggleModelo = (clave) => {
     // el ancho real de la tabla en `rangoDatos`): el resumen se dibuja EN HORIZONTAL
     // como sub-tablas MODELO | CANTIDAD lado a lado (ver GRUPOS_POR_FILA).
 
-    const datosFormateados = datosOrdenadosParaExportar.map((item, i) => {
-      const esVendido = (item.estado || "STOCK").toUpperCase() === 'VENDIDO';
+   const datosFormateados = datosOrdenadosParaExportar.map((item, i) => {
+      const estadoUpper = (item.estado || 'STOCK').toUpperCase().trim();
+      const esStock = estadoUpper === 'STOCK';
 
-      // Lógica para CONFORMIDAD y ESTATUS según el estado del equipo
-      if (esVendido) {
-        // Los equipos VENDIDOS tienen estos campos vacíos en el Excel
-        const conformidad = '';
-        const estatus = '';
-      } else {
-        // Los equipos en STOCK tienen estos valores
-        const conformidad = 'RECIBIDO';
-        const estatus = 'ENTREGADO';
-      }
-
-      const row = {
+      return {
         'N°': i + 1,
         FECHA: fechaVentaDe(item),
-        VENDEDOR: nombreVendedorVisible(item.responsable || item.vendedor),
-        MARCA: item.marca,
-        MODELO: item.modelo,
-        DESCRIPCIÓN: item.descripcion || '-',
-        PROCESADOR: `${item.procesador || ''} ${corregirGeneracion(item.generacion || item.gen)}`.trim() || 'N/A',
-        RAM: item.ram || 'N/A',
-        GPU: item.gpu || 'N/A',
-        DISCO: item.almacenamiento || item.disco || 'N/A',
-        SERIAL: item.serial,
-        'N/PEDIDO': item.n_pedido || '-',
-        'N/LOTE': item.lote || '-',
-        // NUEVOS CAMPOS CON LÓGICA SEGÚN ESTADO
-        ...(!esRay && { TRACKING: item.lote || '-' }),
+        ORDER: item.n_pedido || '-',
+        'NUMERO DE SERIE': item.serial || '-',
+        ITEM: `${item.marca || ''} ${item.modelo || ''} | Proc: ${item.procesador || ''} ${corregirGeneracion(item.generacion || item.gen)} | RAM: ${item.ram || 'N/A'} | GPU: ${item.gpu || 'N/A'} | Disco: ${item.almacenamiento || item.disco || 'N/A'}`.trim(),
+        CANTIDAD: item.lote || '-',
+        'VALOR ($)': item.precio ?? 0,
+        MERCADERIAS: '-',
+        ESTADO: etiquetaEstado(item.estado),
+        ...(!esRay && { TRACKING: item.tracking || item.lote || '-' }),
+        ESTATUS: esStock ? 'ENTREGADO' : '',
+        CONFORMIDAD: esStock ? 'RECIBIDO' : '',
+        COMENTARIO: textoComentario(item) || '-',
+        'TARIFA ESTIMADA': '-',
         PROCEDENCIA: item.procedencia || '-',
-        // ESTATUS: "ENTREGADO" para stock, vacío para vendidos
-        ESTATUS: (item.estado || 'STOCK').toUpperCase() === 'STOCK' ? 'ENTREGADO' : '',
-        // CONFORMIDAD: "RECIBIDO" para stock, vacío para vendidos
-        CONFORMIDAD: (item.estado || 'STOCK').toUpperCase() === 'STOCK' ? 'RECIBIDO' : '',
       };
-
-      if (esAdmin2) row['COSTO'] = item.precio_costo || 0;
-      row['PRECIO'] = item.precio;
-      if (esAdmin2) {
-        // ✅ CORRECCIÓN: La utilidad en el reporte es 0 si no está vendido.
-        row['UTILIDAD'] = esVendido ? (item.utilidad || (Number(item.precio) - Number(item.precio_costo)) || 0) : 0;
-      }
-      row['ESTADO'] = etiquetaEstado(item.estado); // 🛠️ "PENDIENTE" se exporta como "REPARACIÓN"
-      // NOTA: CLIENTE, TELEFONO y COMENTARIO ya no se exportan al Excel
-      // (solo existen en la tabla visual).
-
-      return row;
     });
 
     const ws = XLSX.utils.json_to_sheet(datosFormateados);
@@ -1678,23 +1682,21 @@ const toggleModelo = (clave) => {
     // 3 sub-tablas del resumen— quepa en 1 página horizontal al imprimir, ya que
     // la librería no persiste el ajuste de página "fitToWidth").
     ws['!cols'] = [
-      { wch: 4 },  // A: N°
-      { wch: 8 },  // B: FECHA
-      { wch: 8 },  // C: VENDEDOR
-      { wch: 8 },  // D: MARCA
-      { wch: 12 }, // E: MODELO
-      { wch: 24 }, // F: DESCRIPCIÓN (nueva columna, más ancha para que se lea bien)
-      { wch: 12 }, // F: PROCESADOR
-      { wch: 7 },  // G: RAM
-      { wch: 8 },  // H: GPU
-      { wch: 8 },  // I: DISCO
-      { wch: 9 },  // J: SERIAL
-      { wch: 8 },  // K: N/PEDIDO (cuadrito chico)
-      { wch: 10 }, // L: N/LOTE (cuadrito chico)
-      { wch: 7 },  // M: COSTO
-      { wch: 7 },  // N: PRECIO
-      { wch: 8 },  // O: UTILIDAD (8 para que quepa "CANTIDAD" del resumen en N+O con ESTADO)
-      { wch: 8 }   // P: ESTADO (FIN: antes seguían CLIENTE, TELÉFONO y COMENTARIO)
+      { wch: 4 },   // A: N°
+      { wch: 12 },  // B: FECHA
+      { wch: 8 },   // C: ORDER (reducido)
+      { wch: 15 },  // D: SERIAL
+      { wch: 60 },  // E: ITEM (más espacio: MARCA, MODELO, PROC, RAM, GPU, DISCO)
+      { wch: 10 },  // F: CANTIDAD
+      { wch: 10 },  // G: VALOR ($)
+      { wch: 20 },  // H: MERCADERIAS
+      { wch: 12 },  // I: ESTADO
+      { wch: 15 },  // J: TRACKING (más espacio)
+      { wch: 12 },  // K: ESTATUS
+      { wch: 12 },  // L: CONFORMIDAD
+      { wch: 35 },  // M: COMENTARIO (más espacio para texto)
+      { wch: 20 },  // N: TARIFA ESTIMADA (nueva columna)
+      { wch: 15 }   // O: PROCEDENCIA
     ];
 
     // Configuración de altura de fila: título y resumen con su propio alto,
@@ -2643,12 +2645,31 @@ const toggleModelo = (clave) => {
                     }
                   </td>}
                   <td style={estiloCelda}><strong style={{ color: obtenerColorMarca(item.marca) }}>{item.marca}</strong> {item.modelo}</td>
-                  <td style={{ ...estiloCelda, minWidth: '220px' }}>
+                  <td
+                    style={{ ...estiloCelda, minWidth: '220px', cursor: 'pointer', position: 'relative' }}
+                    onClick={(e) => abrirFiltroCaracteristicas(e, item)}
+                  >
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', padding: '2px 0' }}>
                       <span style={{ fontSize: '12px' }}><strong>Proc:</strong> {item.procesador} {corregirGeneracion(item.generacion || item.gen) || ''}</span>
                       <span style={{ fontSize: '12px' }}><strong>RAM:</strong> {item.ram} | <strong>Disco:</strong> {item.almacenamiento || item.disco}</span>
-                      <span style={{ fontSize: '11px', color: '#94a3b8', fontFamily: 'monospace' }}><strong>S/N:</strong> {item.serial}</span>
+                      <span style={{ fontSize: '11px', color: '#00ff7f', fontWeight: 'bold', fontFamily: 'monospace', textShadow: '0 0 6px rgba(0,255,127,0.35)' }}><strong>S/N:</strong> {item.serial}</span>
                     </div>
+                    {/* Indicador visual de que la celda es clickeable para filtrar */}
+                    <span style={{
+                      position: 'absolute',
+                      top: '2px',
+                      right: '6px',
+                      backgroundColor: '#1e293b',
+                      border: '1px solid #38bdf8',
+                      color: '#38bdf8',
+                      fontSize: '10px',
+                      fontWeight: '800',
+                      padding: '2px 6px',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      textShadow: '0 0 8px rgba(56,189,248,0.4)',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.4)'
+                    }}>⚡ Filtrar</span>
                   </td>
                   <td style={{ ...estiloCelda, textAlign: 'center', color: '#00ff7f', fontWeight: 'bold', fontSize: '1.1rem' }}>
                     {laptops.filter(l => 
@@ -3074,6 +3095,79 @@ const toggleModelo = (clave) => {
           </div>
           <div>{comentarioVisible.texto}</div>
         </div>,
+        document.body
+      )}
+
+      {/* POPOVER DE FILTRO RÁPIDO: se abre al hacer clic en CARACTERÍSTICAS de una fila */}
+      {filtroPopover && createPortal(
+        <>
+          <div style={{ position: 'fixed', inset: 0, zIndex: 40 }} onClick={cerrarFiltroPopover} />
+          <div
+            ref={refFiltroPopover}
+            style={{
+              position: 'fixed',
+              left: filtroPopover.x,
+              top: filtroPopover.y,
+              zIndex: 50,
+              minWidth: '220px',
+              backgroundColor: '#1e293b',
+              border: '1px solid #334155',
+              borderRadius: '10px',
+              padding: '10px 12px',
+              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.2)',
+              fontFamily: 'inherit',
+              fontSize: '13px',
+              color: '#e2e8f0'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '8px', fontWeight: 'bold', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>⚡ Filtrar por característica</span>
+              <button
+                onClick={cerrarFiltroPopover}
+                style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '18px', padding: 0, lineHeight: 1 }}
+              >
+                ✕
+              </button>
+            </div>
+            <button
+              onClick={() => { setFiltroProcesador(filtroPopover.item.procesador ? filtroPopover.item.procesador : 'TODOS'); cerrarFiltroPopover(); }}
+              style={{
+                width: '100%', textAlign: 'left', padding: '8px 10px', marginBottom: '6px',
+                backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '6px',
+                color: '#e2e8f0', cursor: 'pointer', fontSize: '13px', fontWeight: '600',
+                display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+              }}
+            >
+              <span>🧠 Procesador</span>
+              <span style={{ color: '#60a5fa' }}>{filtroPopover.item.procesador}</span>
+            </button>
+            <button
+              onClick={() => { setFiltroRam(filtroPopover.item.ram ? filtroPopover.item.ram : 'TODOS'); cerrarFiltroPopover(); }}
+              style={{
+                width: '100%', textAlign: 'left', padding: '8px 10px', marginBottom: '6px',
+                backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '6px',
+                color: '#e2e8f0', cursor: 'pointer', fontSize: '13px', fontWeight: '600',
+                display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+              }}
+            >
+              <span>💾 RAM</span>
+              <span style={{ color: '#60a5fa' }}>{filtroPopover.item.ram}</span>
+            </button>
+            <button
+              onClick={() => { setFiltroAlmacenamiento(filtroPopover.item.almacenamiento || filtroPopover.item.disco ? filtroPopover.item.almacenamiento || filtroPopover.item.disco : 'TODOS'); cerrarFiltroPopover(); }}
+              style={{
+                width: '100%', textAlign: 'left', padding: '8px 10px',
+                backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '6px',
+                color: '#e2e8f0', cursor: 'pointer', fontSize: '13px', fontWeight: '600',
+                display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+              }}
+            >
+              <span>💿 Almacenamiento</span>
+              <span style={{ color: '#60a5fa' }}>{filtroPopover.item.almacenamiento || filtroPopover.item.disco}</span>
+            </button>
+          </div>
+        </>,
         document.body
       )}
     </div>
