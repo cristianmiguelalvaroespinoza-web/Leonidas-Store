@@ -159,6 +159,7 @@ const HojaReportes = ({ laptops, usuarioLogueado, activarEdicion, setModalImagen
   const [filtroProcesador, setFiltroProcesador] = useState('TODOS');
   const [filtroRam, setFiltroRam] = useState('TODOS');
   const [filtroAlmacenamiento, setFiltroAlmacenamiento] = useState('TODOS');
+  const [filtroMarcaModelo, setFiltroMarcaModelo] = useState(null); // { marca: 'LENOVO', modelo: 'IDEAPAD 1' }
 
   // --- POPOVER DE FILTRO RÁPIDO DE CARACTERÍSTICAS (clic en la fila de la tabla) ---
   const [filtroPopover, setFiltroPopover] = useState(null); // { x, y, item }
@@ -166,6 +167,7 @@ const HojaReportes = ({ laptops, usuarioLogueado, activarEdicion, setModalImagen
 
   useEffect(() => {
     if (!resetFiltersSignal) return;
+    setFiltroMarcaModelo(null);
     setBusqueda('');
     setFiltroEstado('TODOS');
     setFiltroVendedor('TODOS');
@@ -1140,6 +1142,7 @@ const toggleModelo = (clave) => {
   const limpiarFiltros = () => {
     setBusqueda("");
     setFechaFiltro(""); 
+    setFiltroMarcaModelo(null);
     setFiltroEstado('TODOS');
     setFiltroVendedor('TODOS'); // Limpiamos también el vendedor
     setFiltroLote('TODOS'); // 📦 Limpiamos también el lote
@@ -1301,6 +1304,13 @@ const toggleModelo = (clave) => {
     if (filtroEstado !== 'TODOS') {
       const coincideEstado = esReparacion(filtroEstado) ? esReparacion(estadoActual) : estadoActual === filtroEstado;
       if (!coincideEstado) return false;
+    }
+    if (filtroMarcaModelo) {
+      const marcaItem = String(d.marca || '').toUpperCase().trim();
+      const modeloItem = String(d.modelo || '').toUpperCase().trim();
+      if (marcaItem !== filtroMarcaModelo.marca || modeloItem !== filtroMarcaModelo.modelo) {
+        return false;
+      }
     }
     return true;
   });
@@ -2423,6 +2433,20 @@ const toggleModelo = (clave) => {
         </div>
       )}
       </div>
+      {/* 👇 CHIP PARA LIMPIAR EL FILTRO POR MARCA Y MODELO */}
+      {filtroMarcaModelo && (
+        <button
+          type="button"
+          onClick={() => setFiltroMarcaModelo(null)}
+          style={{
+            marginBottom: '10px', padding: '6px 12px', borderRadius: '8px',
+            border: '1px solid #38bdf8', backgroundColor: 'rgba(56, 189, 248, 0.14)',
+            color: '#e0f2fe', fontSize: '12px', fontWeight: 700, cursor: 'pointer'
+          }}
+        >
+          🔎 Modelo activo: {filtroMarcaModelo.marca} {filtroMarcaModelo.modelo} ✕
+        </button>
+      )}
       <div
         ref={refScrollArriba}
         onScroll={sincronizarScrollDesdeArriba}
@@ -2485,26 +2509,39 @@ const toggleModelo = (clave) => {
           };
 
           // 1. ORDENAMIENTO DE DOS NIVELES COHERENTE
-          const datosOrdenados = [...datosFiltrados].sort((a, b) => {
-            const fechaA = obtenerFechaEstandar(a);
-            const fechaB = obtenerFechaEstandar(b);
+        const datosOrdenados = [...datosFiltrados].sort((a, b) => {
+  const fechaA = obtenerFechaEstandar(a);
+  const fechaB = obtenerFechaEstandar(b);
 
-            if (fechaB !== fechaA) {
-              return fechaB.localeCompare(fechaA); // Ordena los días descendente
-            }
+  if (fechaB !== fechaA) {
+    return fechaB.localeCompare(fechaA); // Ordena los días descendente
+  }
 
-            // Desempate por hora exacta
-            const tiempoA = a.fechaCreacion?.toDate ? a.fechaCreacion.toDate().getTime() : 0;
-            const tiempoB = b.fechaCreacion?.toDate ? b.fechaCreacion.toDate().getTime() : 0;
-            return tiempoB - tiempoA;
-          });
+  const claveA = `${String(a.marca || '').toUpperCase().trim()}|${String(a.modelo || '').toUpperCase().trim()}`;
+  const claveB = `${String(b.marca || '').toUpperCase().trim()}|${String(b.modelo || '').toUpperCase().trim()}`;
+  if (claveA !== claveB) {
+    return claveA.localeCompare(claveB); // Junta los del mismo modelo en el mismo día
+  }
+
+  const tiempoA = a.fechaCreacion?.toDate ? a.fechaCreacion.toDate().getTime() : 0;
+  const tiempoB = b.fechaCreacion?.toDate ? b.fechaCreacion.toDate().getTime() : 0;
+  return tiempoB - tiempoA;
+});
+
 
           // 📊 CONTEO DE EQUIPOS POR DÍA: para mostrar "Registros del 15/10/2026 (5)".
-          // Se calcula sobre los datos ya ordenados (respeta los filtros activos).
           const conteoPorDia = {};
           datosOrdenados.forEach(item => {
             const dia = obtenerFechaEstandar(item);
             conteoPorDia[dia] = (conteoPorDia[dia] || 0) + 1;
+          });
+
+          // 📦 STOCK GLOBAL POR MODELO (solo estado STOCK)
+          const stockGlobalPorModelo = {};
+          (laptops || []).forEach((l) => {
+            if ((l.estado || 'STOCK').toUpperCase().trim() !== 'STOCK') return;
+            const clave = `${String(l.marca || '').toUpperCase().trim()}|${String(l.modelo || '').toUpperCase().trim()}`;
+            stockGlobalPorModelo[clave] = (stockGlobalPorModelo[clave] || 0) + 1;
           });
 
           return (
@@ -2547,7 +2584,47 @@ const toggleModelo = (clave) => {
 
                 const mostrarHeaderModelo = esModeloAgrupable && !mismoModeloQueAnterior; 
                 const mostrarFila = !esModeloAgrupable || modelosExpandidos[claveModelo];
+const claveModeloActual = `${marcaLimpia}|${modeloLimpio}`;
+                const totalStockModelo = stockGlobalPorModelo[claveModeloActual] || 0;
 
+                const filasDelMismoDiaYModelo = datosOrdenados.filter((d) => {
+                  const fNorm = obtenerFechaEstandar(d);
+                  const fDia = fNorm === '1970-01-01'
+                    ? 'FECHA DESCONOCIDA'
+                    : `${parseInt(fNorm.split('-')[2], 10)}/${parseInt(fNorm.split('-')[1], 10)}/${fNorm.split('-')[0]}`;
+                  const expandido = diasExpandidos[String(fDia)] !== false;
+                  const clave = `${String(d.marca || '').toUpperCase().trim()}|${String(d.modelo || '').toUpperCase().trim()}`;
+                  return expandido && fNorm === fechaActualNorm && clave === claveModeloActual;
+                });
+
+                const cantidadEnEsteDia = filasDelMismoDiaYModelo.length;
+                const stockEnEsteDia = filasDelMismoDiaYModelo.filter(
+                  (d) => (d.estado || 'STOCK').toUpperCase().trim() === 'STOCK'
+                ).length;
+
+                const esMismoBloqueAnterior =
+                  estaExpandido &&
+                  itemAnterior &&
+                  obtenerFechaEstandar(itemAnterior) === fechaActualNorm &&
+                  `${String(itemAnterior.marca || '').toUpperCase().trim()}|${String(itemAnterior.modelo || '').toUpperCase().trim()}` === claveModeloActual;
+
+                let spanStock = 1;
+                if (estaExpandido && !esMismoBloqueAnterior) {
+                  for (let j = index + 1; j < datosOrdenados.length; j++) {
+                    const sig = datosOrdenados[j];
+                    const sigFecha = obtenerFechaEstandar(sig);
+                    const sigDia = sigFecha === '1970-01-01'
+                      ? 'FECHA DESCONOCIDA'
+                      : `${parseInt(sigFecha.split('-')[2], 10)}/${parseInt(sigFecha.split('-')[1], 10)}/${sigFecha.split('-')[0]}`;
+                    if (diasExpandidos[String(sigDia)] === false) break;
+                    const sigClave = `${String(sig.marca || '').toUpperCase().trim()}|${String(sig.modelo || '').toUpperCase().trim()}`;
+                    if (sigFecha === fechaActualNorm && sigClave === claveModeloActual) {
+                      spanStock++;
+                    } else {
+                      break;
+                    }
+                  }
+                }
       return (
         <React.Fragment key={item.fireId || index}>
           
@@ -2600,6 +2677,18 @@ const toggleModelo = (clave) => {
 {/* --- 2. FILA ORIGINAL DE LA LAPTOP (Normal para el resto, oculta para ASUS cerrados) --- */}
 {estaExpandido && mostrarFila && (
   <tr
+  onDoubleClick={(e) => {
+      e.stopPropagation();
+      setFiltroPopover(null);
+      const marca = String(item.marca || '').toUpperCase().trim();
+      const modelo = String(item.modelo || '').toUpperCase().trim();
+      if (!marca && !modelo) return;
+      setFiltroMarcaModelo(prev =>
+        prev && prev.marca === marca && prev.modelo === modelo
+          ? null
+          : { marca, modelo }
+      );
+    }}
     title={resaltarDuplicados && serialesDuplicados.has(normalizarSerialAudit(item.serial)) ? '⚠️ Número de serie repetido en el inventario' : undefined}
     style={{ 
     backgroundColor: (modoEdicion && item.fireId && seleccionadosMasivos.has(item.fireId)) ? 'rgba(0, 255, 127, 0.18)'
@@ -2670,14 +2759,29 @@ const toggleModelo = (clave) => {
                       textShadow: '0 0 8px rgba(56,189,248,0.4)',
                       boxShadow: '0 2px 4px rgba(0,0,0,0.4)'
                     }}>⚡ Filtrar</span>
-                  </td>
-                  <td style={{ ...estiloCelda, textAlign: 'center', color: '#00ff7f', fontWeight: 'bold', fontSize: '1.1rem' }}>
-                    {laptops.filter(l => 
-                        (l.estado || 'STOCK').toUpperCase().trim() === 'STOCK' &&
-                        String(l.marca || '').toUpperCase().trim() === String(item.marca || '').toUpperCase().trim() &&
-                        String(l.modelo || '').toUpperCase().trim() === String(item.modelo || '').toUpperCase().trim()
-                    ).length}
-                  </td>
+                    </td>
+                  {!esMismoBloqueAnterior && (
+  <td
+    rowSpan={spanStock}
+    title={`En este día (${diaActual}): ${stockEnEsteDia} en STOCK de ${cantidadEnEsteDia} registro(s) · Total en tienda del modelo: ${totalStockModelo}`}
+    style={{
+      ...estiloCelda,
+      textAlign: 'center',
+      verticalAlign: 'middle',
+      color: totalStockModelo >= 5 ? '#38bdf8' : '#00ff7f',
+      fontWeight: 'bold',
+      backgroundColor: spanStock > 1 ? 'rgba(15, 23, 42, 0.7)' : 'transparent',
+      borderLeft: spanStock > 1 ? '2px solid rgba(56, 189, 248, 0.35)' : 'none'
+    }}
+  >
+    <div style={{ fontSize: '1.1rem', lineHeight: 1.1 }}>{stockEnEsteDia}</div>
+    {totalStockModelo !== stockEnEsteDia && (
+      <div style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 600, marginTop: '2px', whiteSpace: 'nowrap' }}>
+        de {totalStockModelo} total
+      </div>
+    )}
+  </td>
+)}
                   <td style={{ ...estiloCelda, textAlign: 'center', color: '#cbd5e1', fontSize: '11px', fontWeight: '600', whiteSpace: 'nowrap', fontFamily: 'monospace' }}>
   {item.n_pedido || '-'}
 </td>
@@ -2725,7 +2829,7 @@ const toggleModelo = (clave) => {
     })}
             </tbody>
           );
-        }, [datosFiltrados, diasExpandidos, modelosExpandidos, esVendedor, esAdmin2, esRay, laptops, modoEdicion, seleccionadosMasivos, resaltarDuplicados, serialesDuplicados])}
+        }, [datosFiltrados, diasExpandidos, modelosExpandidos, esVendedor, esAdmin2, esRay, laptops, modoEdicion, seleccionadosMasivos, resaltarDuplicados, serialesDuplicados, filtroMarcaModelo])}
         </table>
       </div>
 
